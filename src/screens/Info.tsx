@@ -91,6 +91,11 @@ export function More() {
     <div className="page">
       <h1>Mehr</h1>
       <div className="more-list">
+        <a className="card pw-link" href={href('vde')}>
+          <span className="pw-icon">🔍</span>
+          <span className="lesson-title">Prüfen nach VDE 0100-600</span>
+          <span className="chev">›</span>
+        </a>
         <a className="card pw-link" href={href('simulator')}>
           <span className="pw-icon">🕹️</span>
           <span className="lesson-title">Simulator</span>
