@@ -3,6 +3,7 @@
  * Texte bewusst kurz – lieber viele kleine Karten als eine Textwand.
  */
 import { G_EINRICHT, G_TAKT } from './exam/grafcets';
+import { VDE_CHAPTER } from './lessons-vde';
 import type { Chapter } from './types';
 
 export const CHAPTERS: Chapter[] = [
@@ -1181,6 +1182,7 @@ QA5 := G_Einricht_1.xQA5 OR G_Auto_1.xQA5;
       },
     ],
   },
+  VDE_CHAPTER,
 ];
 
 export const LESSON_MAP = new Map(CHAPTERS.flatMap((ch) => ch.lessons.map((l) => [l.id, { lesson: l, chapter: ch }] as const)));

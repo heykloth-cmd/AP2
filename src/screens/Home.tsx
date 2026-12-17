@@ -2,6 +2,7 @@ import { EXAM_TASKS } from '../content/exam/tasks';
 import { EXERCISES } from '../content/exercises';
 import { ALL_LESSONS, CHAPTERS, LESSON_MAP } from '../content/lessons';
 import { href } from '../router';
+import { SCENARIOS } from '../vde/model';
 import { level, streak, useProgress } from '../state/progress';
 
 export function daysUntil(date?: string): number | null {
@@ -18,6 +19,7 @@ export function Home() {
   const lessonsDone = ALL_LESSONS.filter((l) => p.lessonsDone[l.id]).length;
   const exDone = EXERCISES.filter((e) => p.exercisesDone[e.id]).length;
   const examDone = EXAM_TASKS.filter((e) => p.exercisesDone[e.id]).length;
+  const vdeDone = SCENARIOS.filter((s) => p.exercisesDone[s.id]).length;
   const next = ALL_LESSONS.find((l) => !p.lessonsDone[l.id]);
   const nextExam = EXAM_TASKS.find((t) => !p.exercisesDone[t.id] && !t.bonus);
   const days = daysUntil(p.settings.examDate);
@@ -89,6 +91,7 @@ export function Home() {
         <Bar label="Lektionen" n={lessonsDone} of={ALL_LESSONS.length} />
         <Bar label="Übungen" n={exDone} of={EXERCISES.length} />
         <Bar label="Prüfungsaufgaben" n={examDone} of={EXAM_TASKS.length} />
+        <Bar label="VDE-Prüfungen" n={vdeDone} of={SCENARIOS.length} />
         <div className="chapter-dots" aria-label="Kapitel">
           {CHAPTERS.map((ch) => {
             const done = ch.lessons.filter((l) => p.lessonsDone[l.id]).length;
@@ -111,6 +114,11 @@ export function Home() {
           <div className="tile-icon">🖥️</div>
           <div className="card-title">PC WORX</div>
           <div className="muted small">So geht’s an der echten SPS</div>
+        </a>
+        <a className="card tile" href={href('vde')}>
+          <div className="tile-icon">🔍</div>
+          <div className="card-title">VDE-Prüfung</div>
+          <div className="muted small">Messen wie mit dem PROFITEST</div>
         </a>
         <a className="card tile" href={href('spick')}>
           <div className="tile-icon">📄</div>

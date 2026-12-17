@@ -5,6 +5,7 @@ import { About, Cheatsheet, More, PcWorx, Settings } from './screens/Info';
 import { LearnPath, LessonView, NotFound } from './screens/Learn';
 import { ExamHub, ExamTaskScreen, ExerciseScreen, Simulator } from './screens/Practice';
 import { markDay, useProgress } from './state/progress';
+import { VdeHub, VdeTest } from './vde/VdeScreens';
 import { CelebrateHost } from './ui/Celebrate';
 
 const NAV = [
@@ -12,7 +13,7 @@ const NAV = [
   { path: 'lernen', label: 'Lernen', icon: '📚', match: ['lernen', 'lektion', 'uebung'] },
   { path: 'pruefung', label: 'Prüfung', icon: '🏭', match: ['pruefung'] },
   { path: 'pcworx', label: 'PC WORX', icon: '🖥️', match: ['pcworx'] },
-  { path: 'mehr', label: 'Mehr', icon: '☰', match: ['mehr', 'simulator', 'spick', 'einstellungen', 'info'] },
+  { path: 'mehr', label: 'Mehr', icon: '☰', match: ['mehr', 'simulator', 'spick', 'einstellungen', 'info', 'vde'] },
 ];
 
 export function App() {
@@ -52,6 +53,9 @@ export function App() {
       break;
     case 'pcworx':
       page = <PcWorx key={b} id={b} />;
+      break;
+    case 'vde':
+      page = b ? <VdeTest key={b} id={b} /> : <VdeHub />;
       break;
     case 'spick':
       page = <Cheatsheet />;
