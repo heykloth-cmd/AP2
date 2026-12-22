@@ -86,6 +86,10 @@ Regel 4 und 5 braucht ihr beim steckerfertigen Schaltschrank in der Regel nicht.
 - **HELP**: Anschlusshilfe zur gewählten Messung
 - **OFF**: MEM und HELP gleichzeitig drücken
 
+**Am Prüfkopf** (Prüfstecker) gibt es zwei Tasten. So steht es auf euren Notizen:
+- **▽ (Dreieck)**: startet z. B. die Messung **ZL-N**
+- **~ (Tilde)**: startet die RCD-Prüfungen **IΔN** und **IF**
+
 **Rechts:** fünf **Softkeys**. Was sie gerade bedeuten, steht im Display daneben, z. B. „10mA RCD A“, „1×IΔN“, „Limits“ oder „IK: 2/3 Z“. Damit stellst du die Parameter ein.
 
 **Oben:** die LEDs **MAINS·NETZ**, **UL|RL** und **RCD·FI**. Sie zeigen den Netzanschluss und Grenzwertüberschreitungen an.`,
@@ -119,10 +123,10 @@ Für eure Prüfung brauchst du außerdem **RLO** (Niederohm), **RISO** (Isolatio
         },
         {
           type: 'quiz',
-          question: 'Womit startest du beim RCD-Test die eigentliche Auslöseprüfung (Auslösezeit)?',
-          options: ['Mit ESC', 'Mit der Taste IΔN – nachdem ON/START die Berührungsspannung gemessen hat', 'Mit MEM', 'Mit HELP'],
+          question: 'Mit welcher Taste am Prüfkopf startest du die RCD-Prüfung IΔN?',
+          options: ['Mit ▽ (Dreieck)', 'Mit ~ (Tilde)', 'Mit MEM', 'Gar nicht – nur am Gerät'],
           correct: 1,
-          explain: 'Im Simulator: ON/START misst zuerst UIΔN ohne Auslösung, die IΔN-Taste löst dann die Auslöseprüfung aus. Prüfe den genauen Ablauf an eurem Gerät.',
+          explain: 'IΔN und IF startest du mit „~“ am Prüfkopf, ZL-N mit „▽“. So steht es auf deinen Notizen.',
         },
         {
           type: 'quiz',
@@ -281,7 +285,7 @@ Den Motor lässt du für die Drehfeldmessung noch abgesteckt.`,
 So misst du:
 1. Motorstecker aus -XD13 ziehen und die **3-poligen Messspitzen** in L1, L2, L3 stecken.
 2. NOT-AUS quittieren: -QA2/-QA3 ziehen an.
-3. **-QA5 betätigen** (Linksfahrt).
+3. **-QA5 von Hand am Schütz betätigen** (Linksfahrt). Vorsicht, der Schaltschrank steht dabei unter Spannung: nur mit geeignetem Werkzeug und im Beisein der Elektrofachkraft.
 4. Drehschalter **U**, Softkey **U3~**, ON/START.
 
 Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdrehfeld an der Steckdose anliegen.“**
@@ -293,7 +297,7 @@ Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdre
           question: 'Du misst an -XD13 und das Gerät zeigt 0 V. Was fehlt am ehesten?',
           options: ['Der RCD hat ausgelöst', '-QA5 ist nicht betätigt (oder NOT-AUS nicht quittiert)', 'Die Isolation ist defekt', 'Der Offset fehlt'],
           correct: 1,
-          explain: '-XD13 hängt hinter -QA2/-QA3 und dem Wendeschütz. Erst wenn -QA5 anzieht, liegt Spannung an.',
+          explain: '-XD13 hängt hinter -QA2/-QA3 und dem Wendeschütz. Erst wenn NOT-AUS quittiert ist und -QA5 (von Hand) betätigt wird, liegt Spannung an.',
         },
         {
           type: 'quiz',
@@ -322,11 +326,9 @@ Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdre
         {
           type: 'text',
           title: 'Messen und bewerten',
-          body: `**Stellung IΔN:**
-- **ON/START** misst die **Berührungsspannung UIΔN**, ohne dass der RCD auslöst.
-- Die **IΔN-Taste** startet die Auslöseprüfung: Das Gerät zeigt die **Auslösezeit tA**.
+          body: `**Stellung IΔN:** Start mit **„~“ am Prüfkopf**. Das Gerät misst zuerst die **Berührungsspannung UIΔN**, ohne dass der RCD auslöst, und löst ihn dann aus. Angezeigt wird die **Auslösezeit tA**.
 
-**Stellung IF:** **ON/START** lässt den Prüfstrom ansteigen, bis der RCD auslöst. Das Gerät zeigt den **Auslösestrom**.
+**Stellung IF:** Start mit **„~“**. Der Prüfstrom steigt an, bis der RCD auslöst. Angezeigt wird der **Auslösestrom**.
 
 | Messung | Vorgabe im Protokoll |
 |---|---|
@@ -378,7 +380,7 @@ Euer Protokoll misst die **Netzinnenimpedanz ZL-N** (L1–N) an der Steckdose un
           title: 'Am Gerät',
           body: `1. Drehschalter auf **ZL-N**, Prüfstecker in -XD11.
 2. Softkey mit der Sicherung: **10 A, Typ B** einstellen (Querschnitt 1,5 mm²).
-3. **ON/START**. Das Gerät zeigt **ZL-N** in Ω und **IK** in A.
+3. Mit **„▽“ am Prüfkopf** (oder ON/START) starten. Das Gerät zeigt **ZL-N** in Ω und **IK** in A.
 
 Das Gerät zeigt bei der Einstellung **„IK: 2/3 Z“** die Grenze **IK > 75 A** an (5 × 10 A × 1,5). Das ist strenger als die 65 A im Protokoll. Eingetragen wird nach dem Protokoll.`,
         },

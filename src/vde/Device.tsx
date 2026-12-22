@@ -15,9 +15,9 @@ interface Soft {
 }
 
 const HELP: Partial<Record<DialPos, string>> = {
-  'IΔN': 'Prüfstecker in die Steckdose -XD11. Einstellen: IΔN und Typ des eingebauten RCD (10 mA, Typ A), 1×IΔN, Form ~. ON/START misst die Berührungsspannung UIΔN ohne Auslösung. Danach löst die Taste IΔN die Auslöseprüfung aus (tA).',
-  IF: 'Prüfstecker in -XD11. Gleiche RCD-Einstellungen wie bei IΔN. ON/START: Der Prüfstrom steigt an, bis der RCD auslöst – angezeigt wird der Auslösestrom.',
-  'ZL-N': 'Prüfstecker in -XD11. Die vorgeschaltete Sicherung einstellen (-FC1: B 10 A). ON/START misst die Netzinnenimpedanz L–N und berechnet den Kurzschlussstrom IK. Löst keinen RCD aus.',
+  'IΔN': 'Prüfstecker in die Steckdose -XD11. Einstellen: IΔN und Typ des eingebauten RCD (10 mA, Typ A), 1×IΔN, Form ~. Start mit der Taste „~“ am Prüfkopf (bzw. IΔN): Das Gerät misst die Berührungsspannung UIΔN ohne Auslösung und löst dann den RCD aus (tA).',
+  IF: 'Prüfstecker in -XD11. Gleiche RCD-Einstellungen wie bei IΔN. Start mit „~“ am Prüfkopf: Der Prüfstrom steigt an, bis der RCD auslöst – angezeigt wird der Auslösestrom.',
+  'ZL-N': 'Prüfstecker in -XD11. Die vorgeschaltete Sicherung einstellen (-FC1: B 10 A). Start mit „▽“ am Prüfkopf (bzw. ON/START): Das Gerät misst die Netzinnenimpedanz L–N und berechnet den Kurzschlussstrom IK. Löst keinen RCD aus.',
   'ZL-PE': 'Schleifenimpedanz L–PE. Achtung: Der Messstrom fließt über den Schutzleiter und löst einen 10-mA-RCD aus.',
   U: 'UL-N-PE: Spannung zwischen den zwei Messspitzen bzw. am Prüfstecker. U3~: drei Außenleiterspannungen und Drehrichtung – dafür die 3-poligen Messspitzen in die CEE-Steckdose -XD13.',
   RLO: 'Nur spannungsfrei! Erst ROFFSET: Messspitzen kurzschließen und ROFFSET drücken. Dann Spitze 1 an den PE-Kontakt des Anschlusssteckers (AST), Spitze 2 an den Messpunkt, ON/START. Messstrom ≥ 200 mA, beide Polaritäten (±).',

@@ -475,7 +475,9 @@ export function setPlant(s: Session, patch: Partial<Plant>): string | undefined 
   if (p.plugged && (patch.qa5 || patch.qa6) && !p.qa23) {
     p.qa5 = false;
     p.qa6 = false;
-    note = 'Ohne -QA2/-QA3 (NOT-AUS quittiert, Freigabe Antriebe) bekommt der Wendeschütz keine Spannung.';
+    note = 'Erst NOT-AUS quittieren: -QA2/-QA3 müssen angezogen sein, sonst bekommt die Steckdose -XD13 auch mit betätigtem Wendeschütz keine Spannung.';
+  } else if (p.plugged && (patch.qa5 || patch.qa6)) {
+    note = `${patch.qa5 ? '-QA5' : '-QA6'} von Hand am Schütz betätigt. Vorsicht, der Schaltschrank steht unter Spannung: nur mit geeignetem Werkzeug und im Beisein der Elektrofachkraft.`;
   }
   s.notice = note;
   return note;
@@ -702,11 +704,15 @@ export function pressIdn(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
   if (!d.on) return (s.last = idle(s));
+  // In Stellung IF startet die Taste (bzw. „~“ am Prüfkopf) die Rampe
+  if (d.pos === 'IF') return (s.last = measureRcd(s));
   if (d.pos !== 'IΔN') {
-    return (s.last = { ...idle(s), msg: 'Die IΔN-Taste löst die Auslöseprüfung in Stellung IΔN aus.', level: 'warn' });
+    return (s.last = { ...idle(s), msg: 'Die IΔN-Taste (bzw. „~“ am Prüfkopf) startet die RCD-Prüfungen in Stellung IΔN oder IF.', level: 'warn' });
   }
   if (!d.armed) {
-    return (s.last = { ...idle(s), msg: 'Zuerst mit ON/START die Berührungsspannung UIΔN messen.', level: 'warn' });
+    // komplette Prüfung: erst Berührungsspannung ohne Auslösung, dann Auslöseprüfung
+    const first = measureRcd(s);
+    if (!d.armed) return (s.last = first);
   }
   d.armed = false;
   if (!p.plugTester || !live.xd11(p)) return (s.last = err(s, 'Keine Netzspannung am Prüfstecker.', 'red'));
@@ -761,7 +767,7 @@ function measureU(s: Session): Result {
           { label: 'UL2-L3', value: '0,1', unit: 'V' },
         ],
         bottom: 'f<15,0Hz',
-        msg: 'Keine Spannung an -XD13. Die Steckdose hängt hinter -QA2/-QA3 und dem Wendeschütz: NOT-AUS quittieren und -QA5 betätigen.',
+        msg: 'Keine Spannung an -XD13. Die Steckdose hängt hinter -QA2/-QA3 und dem Wendeschütz: NOT-AUS quittieren und -QA5 von Hand am Schütz betätigen.',
         level: 'warn',
         leds,
         m,
@@ -937,7 +943,7 @@ function measureRcd(s: Session): Result {
         { label: 'RE', value: de(re, 0), unit: 'Ω' },
       ],
       bottom: uLine,
-      msg: 'Berührungsspannung gemessen (ohne Auslösung). Auslöseprüfung: Taste IΔN drücken.',
+      msg: 'Berührungsspannung gemessen (ohne Auslösung). Auslöseprüfung: Taste IΔN bzw. „~“ am Prüfkopf.',
       level: 'ok',
       leds: { mains: 'green', ulrl: ub >= d.ul, rcd: false },
     };
@@ -1214,24 +1220,24 @@ export function evaluate(s: Session, pr: Protocol): CheckItem[] {
 
   // Drehfeld
   const df = L.find((x) => x.kind === 'U3' && x.extra.rot && x.extra.qa5);
-  add('Drehfeld', 'dreh', !!df && filled(pr.dreh.result), 'Drehfeld an -XD13 mit betätigtem -QA5 gemessen und eingetragen', 'Motor abstecken, 3-polige Messspitzen in -XD13, NOT-AUS quittieren, -QA5 betätigen, Stellung U → U3~, START.');
+  add('Drehfeld', 'dreh', !!df && filled(pr.dreh.result), 'Drehfeld an -XD13 mit betätigtem -QA5 gemessen und eingetragen', 'Motor abstecken, 3-polige Messspitzen in -XD13, NOT-AUS quittieren, -QA5 von Hand am Schütz betätigen, Stellung U → U3~, START.');
   add('Drehfeld', 'dreh-v', pr.dreh.ok === (f === 'drehfeld' ? 'nein' : 'ja'), 'Drehfeld richtig bewertet (Vorgabe: Rechtsdrehfeld bei -QA5)');
   add('Drehfeld', 'u-all', pr.uAll === (f === 'drehfeld' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen …“ (Spannung/Drehfeld) richtig angekreuzt');
 
   // RCD
   add('RCD', 'taste', s.events.some((e) => e.kind === 'taste') && pr.rcd.taste === 'ja', 'Prüftaste des RCD betätigt und eingetragen');
   const idn = L.find((x) => x.kind === 'IDN' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.factor === 1 && x.extra.form !== '=');
-  add('RCD', 'idn', !!idn && filled(pr.rcd.ub) && filled(pr.rcd.ta), 'IΔN-Prüfung mit 10 mA, Typ A, 1×IΔN durchgeführt und eingetragen', 'Am Gerät die Daten des eingebauten RCD einstellen: 10 mA, Typ A, 1×IΔN, Sinus ~. START (UIΔN), dann Taste IΔN (tA).');
+  add('RCD', 'idn', !!idn && filled(pr.rcd.ub) && filled(pr.rcd.ta), 'IΔN-Prüfung mit 10 mA, Typ A, 1×IΔN durchgeführt und eingetragen', 'Am Gerät die Daten des eingebauten RCD einstellen: 10 mA, Typ A, 1×IΔN, Sinus ~. Dann mit der Taste „~“ am Prüfkopf starten (misst UIΔN und tA).');
   add('RCD', 'ub-v', pr.rcd.ubOk === 'ja', 'Berührungsspannung richtig bewertet (< 50 V)');
   add('RCD', 'ta-v', pr.rcd.taOk === (f === 'rcd-slow' ? 'nein' : 'ja'), 'Auslösezeit richtig bewertet (Vorgabe ≤ 200 ms)', 'Vergleiche mit dem Vorgabewert im Protokoll – nicht nur mit der Grenze am Gerät.');
   const ifm = L.find((x) => x.kind === 'IF' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.form !== '=');
-  add('RCD', 'if', !!ifm && filled(pr.rcd.iF), 'Auslösestrom mit 10 mA, Typ A gemessen und eingetragen', 'Stellung IF, gleiche RCD-Einstellungen, START.');
+  add('RCD', 'if', !!ifm && filled(pr.rcd.iF), 'Auslösestrom mit 10 mA, Typ A gemessen und eingetragen', 'Stellung IF, gleiche RCD-Einstellungen, mit „~“ am Prüfkopf starten.');
   add('RCD', 'if-v', pr.rcd.ifOk === 'ja', 'Auslösestrom richtig bewertet (5–10 mA)');
   add('RCD', 'rcd-all', pr.rcd.all === (f === 'rcd-slow' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen …“ (RCD) richtig angekreuzt');
 
   // Überstromschutz
   const z = L.find((x) => x.kind === 'ZLN' && x.extra.fuse === 'B10');
-  add('Überstromschutz', 'zln', !!z && filled(pr.oc.ik) && filled(pr.oc.zi), 'ZL-N an der Steckdose mit Einstellung B10 gemessen, IK und ZI eingetragen', 'Stellung ZL-N, Sicherung -FC1 = B 10 A einstellen, Prüfstecker in -XD11, START.');
+  add('Überstromschutz', 'zln', !!z && filled(pr.oc.ik) && filled(pr.oc.zi), 'ZL-N an der Steckdose mit Einstellung B10 gemessen, IK und ZI eingetragen', 'Stellung ZL-N, Sicherung -FC1 = B 10 A einstellen, Prüfstecker in -XD11, mit „▽“ am Prüfkopf starten.');
   add('Überstromschutz', 'zln-v', pr.oc.ok === 'ja', 'Abschaltbedingung richtig bewertet (IK ≥ 130 % · 5 · 10 A = 65 A)');
 
   // Funktion und Abschluss
@@ -1263,9 +1269,9 @@ export const GUIDE: { title: string; text: string; ids: (string | RegExp)[]; any
   { title: 'Isolation PELV 250 V', text: 'UN = 250 V. -X1:1 und -X1:6 jeweils gegen -XPE:1 messen. Danach „Alle Messwerte entsprechen …“ ankreuzen.', ids: [/^iso-(v-)?1[12]$/, 'iso-all'] },
   { title: 'Zurückbauen und einschalten', text: 'Brücke entfernen, Trennklemme schließen, Netzteil anschließen. Schütze loslassen. Anschlussstecker einstecken (Motor bleibt für die Drehfeldmessung noch abgesteckt).', ids: [/^u-\d$/], any: true },
   { title: 'Betriebsspannung', text: 'Drehschalter auf U (UL-N-PE). Die 9 Spannungen an -XD2 und -X1 messen, MEM, bewerten.', ids: [/^u-(v-)?\d$/] },
-  { title: 'Drehfeld', text: '3-polige Messspitzen in -XD13. NOT-AUS quittieren (-QA2/-QA3), -QA5 betätigen. U → U3~, START, MEM, bewerten.', ids: ['dreh', 'dreh-v', 'u-all'] },
-  { title: 'RCD', text: 'Prüftaste drücken (RCD wieder ein). Prüfstecker in -XD11. IΔN: 10 mA, Typ A, 1×IΔN, ~ einstellen. START, dann IΔN-Taste, MEM. RCD wieder ein, IF: START, MEM. Bewerten.', ids: ['taste', 'idn', 'ub-v', 'ta-v', 'if', 'if-v', 'rcd-all'] },
-  { title: 'Überstromschutz', text: 'Drehschalter auf ZL-N, Sicherung B 10 A einstellen, START, MEM. IK ≥ 65 A?', ids: ['zln', 'zln-v'] },
+  { title: 'Drehfeld', text: '3-polige Messspitzen in -XD13. NOT-AUS quittieren (-QA2/-QA3), -QA5 von Hand am Schütz betätigen. U → U3~, START, MEM, bewerten.', ids: ['dreh', 'dreh-v', 'u-all'] },
+  { title: 'RCD', text: 'Prüftaste drücken (RCD wieder ein). Prüfstecker in -XD11. IΔN: 10 mA, Typ A, 1×IΔN, ~ einstellen, mit „~“ am Prüfkopf starten, MEM. RCD wieder ein, Stellung IF: „~“, MEM. Bewerten.', ids: ['taste', 'idn', 'ub-v', 'ta-v', 'if', 'if-v', 'rcd-all'] },
+  { title: 'Überstromschutz', text: 'Drehschalter auf ZL-N, Sicherung B 10 A einstellen, mit „▽“ am Prüfkopf starten, MEM. IK ≥ 65 A?', ids: ['zln', 'zln-v'] },
   { title: 'Funktion und Abschluss', text: 'Messspitzen aus -XD13, Motor einstecken, Funktionskontrolle. Prüfgerät eintragen, Ergebnis ankreuzen, „Prüfung abschließen“.', ids: ['fk', 'rueckbau', 'geraet', 'ergebnis'] },
 ];
 

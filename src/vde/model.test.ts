@@ -200,6 +200,30 @@ describe('typische Fehler', () => {
     expect(r.rows[1]!.limit).toBe('>75,0A');
   });
 
+  it('„~“ am Prüfkopf startet IΔN komplett (UIΔN und tA) und IF', () => {
+    const s = newSession(scn, 5);
+    s.dev.on = true;
+    Object.assign(s.dev, { pos: 'IΔN', rcdIn: 10, rcdType: 'A' });
+    setPlant(s, { plugTester: true });
+    const r = pressIdn(s);
+    expect(r.m?.kind).toBe('IDN');
+    expect(typeof r.m?.extra.ta).toBe('number');
+    expect(s.plant.fb1).toBe(false);
+    setPlant(s, { fb1: true });
+    s.dev.pos = 'IF';
+    const f = pressIdn(s);
+    expect(f.m?.kind).toBe('IF');
+  });
+
+  it('QA5 unter Spannung nur mit quittiertem NOT-AUS', () => {
+    const s = newSession(scn, 5);
+    expect(setPlant(s, { qa5: true })).toMatch(/NOT-AUS/);
+    expect(s.plant.qa5).toBe(false);
+    setPlant(s, { qa23: true });
+    expect(setPlant(s, { qa5: true })).toMatch(/von Hand/);
+    expect(s.plant.qa5).toBe(true);
+  });
+
   it('Fehlersuche RCD: Gerät zeigt ok, Protokoll verlangt ≤ 200 ms', () => {
     const s = newSession(SCENARIOS.find((x) => x.fault === 'rcd-slow')!, 3);
     s.dev.on = true;

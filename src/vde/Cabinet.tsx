@@ -83,8 +83,8 @@ export function CabinetView({ s, onChange, onMsg }: { s: Session; onChange: () =
         <div className="cb-line">
           <Box title="-QA2/-QA3" sub={p.qa23 ? (dead ? 'von Hand geschl.' : 'angezogen') : dead ? 'offen' : 'NOT-AUS quittieren'} on={p.qa23} live={xd2 && p.qa23} onClick={() => set({ qa23: !p.qa23 })} />
           <Arrow live={xd2 && p.qa23} />
-          <Box title="-QA5" sub={p.qa5 ? (dead ? 'von Hand geschl.' : 'betätigt (links)') : 'aus'} on={p.qa5} live={xd13 && p.qa5} onClick={() => set({ qa5: !p.qa5 })} />
-          <Box title="-QA6" sub={p.qa6 ? (dead ? 'von Hand geschl.' : 'betätigt (rechts)') : 'aus'} on={p.qa6} live={xd13 && p.qa6} onClick={() => set({ qa6: !p.qa6 })} />
+          <Box title="-QA5" sub={p.qa5 ? 'von Hand betätigt' : 'Linksfahrt · aus'} on={p.qa5} live={xd13 && p.qa5} onClick={() => set({ qa5: !p.qa5 })} />
+          <Box title="-QA6" sub={p.qa6 ? 'von Hand betätigt' : 'Rechtsfahrt · aus'} on={p.qa6} live={xd13 && p.qa6} onClick={() => set({ qa6: !p.qa6 })} />
           <Arrow live={xd13} />
           <Box title="-FC7" sub={`Motorschutz ${de(p.fc7, 2)} A`} live={xd13} />
           <Arrow live={xd13} />
@@ -143,7 +143,7 @@ function TipSelect({ label, value, onPick, plugged }: { label: string; value: Po
   );
 }
 
-export function AccessoryView({ s, onChange, onMsg }: { s: Session; onChange: () => void; onMsg: (m?: string) => void }) {
+export function AccessoryView({ s, onChange, onMsg, onStart, onIdn }: { s: Session; onChange: () => void; onMsg: (m?: string) => void; onStart: () => void; onIdn: () => void }) {
   const p = s.plant;
   const set = (patch: Partial<Plant>) => {
     onMsg(setPlant(s, patch));
@@ -192,6 +192,18 @@ export function AccessoryView({ s, onChange, onMsg }: { s: Session; onChange: ()
           </span>
         </button>
       </div>
+      {p.plugTester && (
+        <div className="probe-head" aria-label="Tasten am Prüfkopf">
+          <span className="probe-title">Tasten am Prüfkopf</span>
+          <button className="probe-key" onClick={onStart} title="Dreieck: startet z. B. ZL-N (wie ON/START)">
+            ▽
+          </button>
+          <button className="probe-key" onClick={onIdn} title="Tilde: startet die RCD-Prüfungen IΔN und IF">
+            ~
+          </button>
+          <span className="muted small">▽ z. B. ZL-N · ~ für IΔN und IF</span>
+        </div>
+      )}
       <p className="muted small">
         Angelegt: {pointShort(p.tipA)} ↔ {pointShort(p.tipB)}
         {p.plugTester ? ' · Prüfstecker in -XD11' : ''}
