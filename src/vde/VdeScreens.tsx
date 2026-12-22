@@ -24,7 +24,8 @@ export function VdeHub() {
         <div className="callout-title">Gut zu wissen</div>
         <Markdown
           text={`- Messpunkte, Grenzwerte und Reihenfolge stammen aus eurem **Inbetriebnahme-/Messprotokoll**. Die Messwerte sind Übungswerte.
-- Die Bedienung des Prüfgeräts ist nach deinen Fotos nachgebaut. Vom Drehschalter waren **AUTO, SETUP, IΔN, IF, ZL-PE, ZL-N, RE** zu sehen. **RLO, RISO, EXTRA, SENSOR und U** und ihre Reihenfolge sind angenommen.
+- Die Bedienung des Prüfgeräts ist nach deinen Fotos und der Bedienungsanleitung der Serie PROFITEST MASTER (Ausgabe 2023) nachgebaut. Drehschalter ringsum: **SETUP, IΔN, IF, ZL-PE, ZL-N, RE, RLO, RISO, U, SENSOR, EXTRA, AUTO**.
+- Am Prüfstecker: **▼** = START, **~** = IΔN-Taste. Bei IΔN und IF misst ▼ zuerst die Berührungsspannung, dann löst ~ den RCD aus.
 - Menüs und Texte im Display sind vereinfacht. Im Zweifel gilt euer Gerät bzw. die Bedienungsanleitung.`}
         />
       </div>
@@ -149,12 +150,16 @@ export function VdeTest({ id }: { id: string }) {
     </div>
   ) : null;
   const probeStart = () => {
+    if (!s.dev.on) {
+      setMsg('Einschalten geht nur mit ON/START am Gerät, nicht am Prüfstecker.');
+      return;
+    }
     pressStart(s);
     refresh();
   };
   const probeIdn = () => {
     if (!s.dev.on) {
-      setMsg('Das Prüfgerät ist aus – erst mit ON/START einschalten.');
+      setMsg('Das Prüfgerät ist aus – erst mit ON/START am Gerät einschalten.');
       return;
     }
     pressIdn(s);

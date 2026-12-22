@@ -2951,3 +2951,51 @@ th {
 .probe-key:active {
   transform: translateY(1px);
 }
+
+.mx-led.redblink {
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+  animation: ledblink 0.9s steps(2, jump-none) infinite;
+}
+@keyframes ledblink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+.lcd-opt:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.lcd-popup {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 30%;
+  background: #eef0ec;
+  border: 3px solid #1d2421;
+  border-radius: 6px;
+  padding: 0.5rem 0.6rem;
+  font: 600 0.78rem system-ui;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.lcd-popup-title {
+  font: 800 1.1rem var(--mono);
+  animation: ledblink 0.9s steps(2, jump-none) infinite;
+}
+.lcd-popup-keys {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  font: 700 0.75rem var(--mono);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-led.redblink,
+  .lcd-popup-title {
+    animation: none;
+  }
+}

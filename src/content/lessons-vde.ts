@@ -1,6 +1,6 @@
 /**
  * Kapitel 11: Inbetriebnahme nach DIN VDE 0100-600 – nach dem betrieblichen Protokoll
- * und dem Prüfgerät PROFITEST MXTRA.
+ * und dem Prüfgerät PROFITEST MXTRA (Bedienung laut Anleitung Serie PROFITEST MASTER).
  */
 import type { Chapter } from './types';
 
@@ -72,61 +72,67 @@ Regel 4 und 5 braucht ihr beim steckerfertigen Schaltschrank in der Regel nicht.
     {
       id: 'l-vde-geraet',
       title: 'Euer Prüfgerät: PROFITEST MXTRA',
-      goal: 'Tasten, Display, Drehschalter und Zubehör',
-      minutes: 7,
+      goal: 'Tasten, LEDs, Prüfstecker, Drehschalter',
+      minutes: 8,
       cards: [
         {
           type: 'text',
           title: 'Tasten und LEDs',
-          body: `**Links neben dem Display:**
-- **ON/START** (grün, ▽): einschalten bzw. Messung starten
-- **IΔN** (ⓘ): beim RCD-Test die Auslöseprüfung auslösen
-- **ESC**: zurück bzw. abbrechen
-- **MEM**: Messwert speichern
-- **HELP**: Anschlusshilfe zur gewählten Messung
-- **OFF**: MEM und HELP gleichzeitig drücken
+          body: `So steht es in der Bedienungsanleitung (Serie PROFITEST MASTER):
 
-**Am Prüfkopf** (Prüfstecker) gibt es zwei Tasten. So steht es auf euren Notizen:
-- **▽ (Dreieck)**: startet z. B. die Messung **ZL-N**
-- **~ (Tilde)**: startet die RCD-Prüfungen **IΔN** und **IF**
+**Links neben dem Display:**
+- **ON/START ▼**: einschalten bzw. Messung starten
+- **IΔN**: löst bei IΔN und IF die Auslöseprüfung aus und startet bei RLO die Offsetmessung (ROFFSET)
+- **ESC**: zurück · **MEM**: speichern · **HELP**: Hilfe mit Anschlussbild
+- **Ausschalten**: MEM und HELP gleichzeitig drücken. Sonst schaltet das Gerät nach einiger Zeit selbst ab.
 
-**Rechts:** fünf **Softkeys**. Was sie gerade bedeuten, steht im Display daneben, z. B. „10mA RCD A“, „1×IΔN“, „Limits“ oder „IK: 2/3 Z“. Damit stellst du die Parameter ein.
+**Rechts:** fünf **Softkeys**. Was sie gerade bedeuten, steht im Display daneben, z. B. „10mA RCD A“, „1×IΔN“, „Limits“ oder „ROFFSET ON/OFF“.
 
-**Oben:** die LEDs **MAINS·NETZ**, **UL|RL** und **RCD·FI**. Sie zeigen den Netzanschluss und Grenzwertüberschreitungen an.`,
+**Oben drei LEDs:**
+
+| LED | leuchtet rot, wenn … |
+|---|---|
+| **MAINS/NETZ** | bei RLO/RISO Fremdspannung anliegt. Blinkt rot, wenn das Netz abgeschaltet wurde, z. B. nachdem der RCD ausgelöst hat. Grün = Netz in Ordnung. |
+| **UL/RL** | die Berührungsspannung zu hoch ist oder ein Messwert bei RLO/RISO den eingestellten Grenzwert verletzt |
+| **RCD/FI** | der RCD nicht innerhalb von 400 ms auslöst (bzw. beim IF-Test nicht vor IΔN) |`,
+        },
+        {
+          type: 'text',
+          title: 'Der Prüfstecker',
+          body: `Am Kabel hängt der **Prüfstecker**. Er hat zwei Tasten, auf deinem Zettel **Dreieck** und **~**:
+- **▼ (Dreieck)** = START, wie ON/START am Gerät. Einschalten geht aber **nur am Gerät**.
+- **~** = **IΔN**-Taste
+
+Auf den Prüfstecker setzt du einen **Einsatz** und sicherst ihn mit dem Befestigungsring:
+- **Schuko-Steckereinsatz**: für Steckdosen wie -XD11 (RCD-Prüfung, ZL-N)
+- **2-Pol-Messadapter** mit zwei Messspitzen: für Klemmen, Spannung, RLO und RISO
+- **3-Pol-Adapter** = 2-Pol-Adapter plus die mitgelieferte Messleitung: für das **Drehfeld** an der CEE-Steckdose -XD13
+
+> Merke: Bei der Spannungs-, Isolations- und Niederohmmessung polt das Gerät nicht automatisch um. An der Schuko-Steckdose prüft es dagegen selbst, wo L und N liegen.`,
         },
         {
           type: 'text',
           title: 'Der Drehschalter',
-          body: `An der Seite sitzt der Funktionsdrehschalter. Auf deinen Fotos sind zu sehen:
+          body: `Ringsum, laut Bedienungsanleitung:
 
-**AUTO · SETUP · IΔN · IF ◿ · ZL-PE · ZL-N · RE**
+**SETUP · IΔN · IF · ZL-PE · ZL-N · RE · RLO · RISO · U · SENSOR · EXTRA · AUTO**
 
-Für eure Prüfung brauchst du außerdem **RLO** (Niederohm), **RISO** (Isolation) und **U** (Spannung/Drehfeld). Die Stellungen gibt es beim MXTRA. Wo genau sie auf dem Drehschalter liegen, schaust du an eurem Gerät nach.
-
-| Protokoll | Stellung | Zubehör |
+| Protokoll | Stellung | Einsatz |
 |---|---|---|
-| Spannungsfreiheit, Betriebsspannung | **U** (UL-N-PE) | Messspitzen |
-| Drehfeld | **U** (U3~) | 3-polige Messspitzen in -XD13 |
-| Niederohm | **RLO** | Messspitzen |
-| Isolation | **RISO** | Messspitzen |
-| RCD: UIΔN, Auslösezeit | **IΔN** | Prüfstecker in -XD11 |
-| RCD: Auslösestrom | **IF** | Prüfstecker in -XD11 |
-| Überstromschutz (IK) | **ZL-N** | Prüfstecker in -XD11 |`,
-        },
-        {
-          type: 'text',
-          title: 'Euer Zubehör',
-          body: `- **3-polige Messspitzen**: für Messungen zwischen zwei Klemmen (U, RLO, RISO). Alle drei Spitzen zusammen steckst du in die **CEE-Drehstromsteckdose -XD13**, um das **Drehfeld** zu messen.
-- **Prüfstecker für die Steckdose** (Schuko): Er kommt in die Steckdose **-XD11** für die RCD-Prüfung und ZL-N.
-
-> Tipp: Gerät vor dem Messen prüfen: Gehäuse und Leitungen unbeschädigt, Batterie in Ordnung, Prüfplakette gültig.`,
+| Spannungsfreiheit, Betriebsspannung | **U** (Softkey 2-Pol) | 2-Pol-Adapter |
+| Drehfeld | **U** → **U3~** | 3-Pol-Adapter in -XD13 |
+| Niederohm | **RLO** | 2-Pol-Adapter + Verlängerungsleitung |
+| Isolation | **RISO** | 2-Pol-Adapter |
+| RCD: Berührungsspannung, Auslösezeit | **IΔN** | Schuko-Einsatz in -XD11 |
+| RCD: Auslösestrom | **IF** | Schuko-Einsatz in -XD11 |
+| Überstromschutz (IK) | **ZL-N** (Softkey Schuko) | Schuko-Einsatz in -XD11 |`,
         },
         {
           type: 'quiz',
-          question: 'Mit welcher Taste am Prüfkopf startest du die RCD-Prüfung IΔN?',
-          options: ['Mit ▽ (Dreieck)', 'Mit ~ (Tilde)', 'Mit MEM', 'Gar nicht – nur am Gerät'],
+          question: 'Stellung IΔN: Welche Reihenfolge stimmt laut Anleitung?',
+          options: ['Erst ~ (IΔN), dann ▼', 'Erst ▼ (Berührungsspannung, ohne Auslösung), dann ~ (Auslöseprüfung)', 'Nur ▼ – das Gerät macht alles allein', 'Erst MEM, dann ▼'],
           correct: 1,
-          explain: 'IΔN und IF startest du mit „~“ am Prüfkopf, ZL-N mit „▽“. So steht es auf deinen Notizen.',
+          explain: 'START misst die Berührungsspannung mit ⅓ IΔN, ohne den RCD auszulösen. Erst die IΔN-Taste (~) löst ihn aus. Bei IF ist es genauso: erst ▼, dann ~.',
         },
         {
           type: 'quiz',
@@ -135,13 +141,20 @@ Für eure Prüfung brauchst du außerdem **RLO** (Niederohm), **RISO** (Isolatio
           correct: 1,
           explain: 'RLO = Niederohmmessung (R „low“). RISO ist der Isolationswiderstand, ZL-PE die Schleifenimpedanz.',
         },
+        {
+          type: 'quiz',
+          question: 'Womit misst du das Drehfeld an der CEE-Steckdose -XD13?',
+          options: ['Mit dem Schuko-Einsatz', 'Mit dem 2-Pol-Adapter allein', 'Mit dem 3-Pol-Adapter (2-Pol-Adapter + Messleitung)', 'Gar nicht, das Gerät erkennt es selbst'],
+          correct: 2,
+          explain: 'Für das Drehfeld braucht das Gerät alle drei Außenleiter. Dafür ergänzt du den 2-Pol-Adapter mit der mitgelieferten Messleitung zum 3-Pol-Adapter.',
+        },
       ],
     },
     {
       id: 'l-vde-pe',
       title: 'Niederohmmessung (RLO)',
       goal: '14 Messpunkte, ROFFSET, Grenzwert berechnen',
-      minutes: 8,
+      minutes: 9,
       cards: [
         {
           type: 'text',
@@ -150,19 +163,34 @@ Für eure Prüfung brauchst du außerdem **RLO** (Niederohm), **RISO** (Isolatio
 
 Gemessen wird immer **vom PE-Kontakt des Anschlusssteckers (AST)** zu jedem Messpunkt: -XD0:PE, -XD2:PE, -XD3:PE, -XDPE, -XD10:PE, -XD12:PE, -XD13:PE, -XDPELV, -TB1:PE, Bedientableau, Montageplatte, Tisch, Tür und Steckdose. Das sind **14 Messpunkte**.
 
-Gemessen wird **spannungsfrei** mit einem Messstrom von **mindestens 200 mA**.`,
+Gemessen wird **spannungsfrei** mit mindestens **200 mA** und in beiden Stromrichtungen (**±**, automatische Umpolung).`,
+        },
+        {
+          type: 'text',
+          title: 'ROFFSET: nur für die Verlängerungsleitung',
+          body: `Laut Anleitung gleicht das Gerät seine **eigenen Messleitungen automatisch** aus (Vierleitertechnik). Vom Anschlussstecker bis zur Tür reichen die Messspitzen aber nicht. Du brauchst eine **Verlängerungsleitung**, und deren Widerstand ziehst du mit **ROFFSET** ab:
+
+1. Drehschalter **RLO**, Softkey **ROFFSET auf ON**. Unten steht „ROFFSET 0,00 Ω“.
+2. Polung wählen (Softkey TYP, normal **±**).
+3. Ende der Verlängerungsleitung mit der **zweiten Messspitze kurzschließen**.
+4. **IΔN** drücken (am Prüfstecker **~**). Es kommt ein Warnton und der Hinweis „OFFSET“.
+5. Nochmal **IΔN (~)**: Jetzt wird der Offset gemessen. (▼ würde abbrechen.)
+6. Unten steht z. B. „ROFFSET 0,13 Ω“. Dieser Wert wird von jeder Messung abgezogen.
+
+> Achtung: Polung gewechselt oder ROFFSET aus- und wieder eingeschaltet? Dann ist der Offset weg und muss **neu ermittelt** werden. Hast du beim Ermitteln nicht kurzgeschlossen, stimmt der Offset nicht, und es können sogar **negative Werte** herauskommen.`,
         },
         {
           type: 'text',
           title: 'So misst du',
           body: `1. Freischalten und Spannungsfreiheit feststellen.
-2. Drehschalter auf **RLO**.
-3. **ROFFSET**: Beide Messspitzen **kurzschließen** und ROFFSET drücken. Ab dann zieht das Gerät den Widerstand der Messleitungen ab.
-4. Spitze 1 an den **PE-Kontakt des AST**, Spitze 2 an den Messpunkt, und zwar an eine blanke Stelle (Lack!).
-5. **ON/START**. Das Gerät misst in beiden Stromrichtungen (±).
-6. **MEM**, Wert mit dem Grenzwert der Zeile vergleichen, ja/nein ankreuzen.
+2. ROFFSET für die Verlängerungsleitung ermitteln (siehe vorige Karte).
+3. Verlängerungsleitung an den **PE-Kontakt des AST**, Messspitze an den Messpunkt, und zwar an eine blanke Stelle (Lack!). **Erst die Spitzen aufsetzen, dann starten.** Steht doch noch Spannung an, sperrt das Gerät die Messung.
+4. **START (▼)**. Das Gerät misst in beiden Stromrichtungen.
+5. **MEM**, Wert mit dem Grenzwert der Zeile vergleichen, ja/nein ankreuzen.
 
-> Achtung: Ohne ROFFSET misst du die Messleitungen mit, oft über 0,1 Ω. Bei Grenzwerten von 0,05–0,14 Ω wäre dann jede Messung „nicht in Ordnung“.`,
+> Tipp: Drückst du nach der Messung **HELP**, rechnet das Gerät aus, wie viel Meter Kupferleitung der Messwert bei 1,5 / 2,5 / 4 … mm² entspricht.
+
+> Merke: Den Grenzwert am Gerät (Limits) kannst du nur zwischen 0,10 und 10 Ω einstellen. Bei 0,05 Ω hilft dir die rote LED UL/RL also nicht. Vergleiche selbst mit eurem Protokoll.`,
         },
         {
           type: 'text',
@@ -188,10 +216,17 @@ R = (5 · 1 m + 1,8 m) / (56 · 2,5) = 6,8 / 140 = 0,0486 Ω → Grenzwert **≤
         },
         {
           type: 'quiz',
-          question: 'Wie gleichst du die Messleitungen ab (ROFFSET)?',
-          options: ['Spitzen an AST und -XDPE halten', 'Beide Messspitzen kurzschließen und ROFFSET drücken', 'Gerät aus- und wieder einschalten', 'Gar nicht, das macht das Gerät allein'],
+          question: 'Wann brauchst du ROFFSET laut Bedienungsanleitung?',
+          options: ['Vor jeder Messung, auch ohne Verlängerung', 'Nur wenn du mit einer Verlängerungsleitung misst – die eigenen Messleitungen gleicht das Gerät selbst aus', 'Nie', 'Nur bei der Isolationsmessung'],
           correct: 1,
-          explain: 'Mit kurzgeschlossenen Spitzen misst das Gerät nur die Leitungen und speichert den Wert als Offset.',
+          explain: 'Messleitung und 2-Pol-Adapter werden durch die Vierleitertechnik automatisch kompensiert. Nur eine Verlängerungsleitung musst du mit ROFFSET abziehen.',
+        },
+        {
+          type: 'quiz',
+          question: 'Wie startest du die Offsetmessung (ROFFSET steht auf ON, Leitung ist kurzgeschlossen)?',
+          options: ['Mit START (▼)', 'Mit IΔN (~) – und nach dem Warnhinweis nochmal IΔN (~)', 'Mit MEM', 'Mit HELP'],
+          correct: 1,
+          explain: 'Der erste Druck auf IΔN zeigt den Warnhinweis „OFFSET“, damit du einen gespeicherten Wert nicht aus Versehen löschst. Der zweite Druck misst. ▼ bricht ab.',
         },
       ],
     },
@@ -226,7 +261,18 @@ R = (5 · 1 m + 1,8 m) / (56 · 2,5) = 6,8 / 140 = 0,0486 Ω → Grenzwert **≤
 - L1–L2, L1–L3, L2–L3, L1–N, L2–N, L3–N
 - -X1:1 (L+) und -X1:6 (L−) jeweils gegen -XPE:1 (mit 250 V)
 
-Neue Anlagen haben meist **hunderte MΩ**. Nach der Messung entlädt das Gerät die Anlage.`,
+Neue Anlagen haben meist **hunderte MΩ**.`,
+        },
+        {
+          type: 'text',
+          title: 'Am Gerät (Stellung RISO)',
+          body: `- Softkey **Prüfspannung**: 15 / 50 / 100 / 250 / 325 / **500** / 1000 V, Spannungsform **konstant ⌐**. Die Rampe ◢ ist zum Aufspüren von Schwachstellen.
+- Softkey **Limits**: z. B. > 1,00 MΩ. Liegt der Messwert darunter, leuchtet die LED UL/RL.
+- **Vor der Messreihe:** Messspitzen **kurzschließen** und START. Das Gerät muss **unter 1 kΩ** anzeigen. So findest du eine unterbrochene Messleitung.
+- **START (▼)** kurz drücken: Das Gerät misst, bis der Wert stabil ist. Gedrückt halten = Dauermessung.
+- Danach entlädt das Gerät die Anlage. Spitzen erst abnehmen, wenn **U < 10 V** angezeigt wird.
+
+> Achtung: Liegt Fremdspannung an, misst das Gerät nicht. Die LED MAINS/NETZ leuchtet und es meldet „Fremdspannung vorhanden“.`,
         },
         {
           type: 'text',
@@ -254,6 +300,13 @@ Den Motor lässt du für die Drehfeldmessung noch abgesteckt.`,
           correct: 1,
           explain: 'Für den PELV-Kreis 250 V DC, Vorgabewert ≥ 0,5 MΩ.',
         },
+        {
+          type: 'quiz',
+          question: 'Du schließt vor der Messreihe die Messspitzen kurz und drückst START. Was muss das Gerät zeigen?',
+          options: ['> 999 MΩ', 'unter 1 kΩ – dann sind die Messleitungen in Ordnung', '„Fremdspannung vorhanden“', '0,5 MΩ'],
+          correct: 1,
+          explain: 'So steht es in der Anleitung: Mit kurzgeschlossenen Spitzen muss die Anzeige unter 1 kΩ liegen. Sonst ist eine Messleitung unterbrochen oder falsch angeschlossen.',
+        },
       ],
     },
     {
@@ -265,7 +318,7 @@ Den Motor lässt du für die Drehfeldmessung noch abgesteckt.`,
         {
           type: 'text',
           title: 'Betriebsspannung',
-          body: `Unter Spannung (Stecker gesteckt, -QB1 ein) misst du in Stellung **U** mit zwei Messspitzen:
+          body: `Unter Spannung (Stecker gesteckt, -QB1 ein) misst du in Stellung **U**. Softkey Anschluss auf **2-Pol**, dann mit den zwei Messspitzen:
 
 | Messpunkte | Vorgabe |
 |---|---|
@@ -275,6 +328,8 @@ Den Motor lässt du für die Drehfeldmessung noch abgesteckt.`,
 | -X1:1 (L+) – -X1:6 (L−) | 24 V DC |
 | -X1:1 (L+) – -XPE:1 | 24 V DC |
 
+Das Gerät misst Wechsel- und Gleichspannung. Mit Softkey **Schuko** und dem Schuko-Einsatz misst du stattdessen an einer Steckdose UL-N, UL-PE und UN-PE.
+
 > Tipp: Schwankt L+ gegen PE oder zeigt Unsinn? Dann ist die PELV-Trennklemme noch offen. Die 24-V-Ebene hat dann keinen Bezug zu PE.`,
         },
         {
@@ -283,12 +338,12 @@ Den Motor lässt du für die Drehfeldmessung noch abgesteckt.`,
           body: `Die CEE-Steckdose **-XD13** für den Motor hängt **hinter -QA2/-QA3 und dem Wendeschütz -QA5/-QA6**. Ohne betätigten Schütz liegt dort **keine Spannung** an.
 
 So misst du:
-1. Motorstecker aus -XD13 ziehen und die **3-poligen Messspitzen** in L1, L2, L3 stecken.
+1. Motorstecker aus -XD13 ziehen. 2-Pol-Adapter mit der Messleitung zum **3-Pol-Adapter** ergänzen und **L1-L2-L3 im Uhrzeigersinn ab der PE-Buchse** anschließen.
 2. NOT-AUS quittieren: -QA2/-QA3 ziehen an.
 3. **-QA5 von Hand am Schütz betätigen** (Linksfahrt). Vorsicht, der Schaltschrank steht dabei unter Spannung: nur mit geeignetem Werkzeug und im Beisein der Elektrofachkraft.
-4. Drehschalter **U**, Softkey **U3~**, ON/START.
+4. Drehschalter **U**, Softkey **U3~**, START (▼).
 
-Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdrehfeld an der Steckdose anliegen.“**
+Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdrehfeld an der Steckdose anliegen.“** Auch die Anleitung sagt: An Drehstromsteckdosen ist generell ein **Rechtsdrehfeld** gefordert.
 
 > Merke: Mit **-QA6** zeigt das Gerät ein **Linksdrehfeld**. Das ist richtig so, denn der Wendeschütz tauscht zwei Außenleiter, damit der Motor andersherum läuft.`,
         },
@@ -312,7 +367,7 @@ Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdre
       id: 'l-vde-rcd',
       title: 'RCD prüfen (IΔN, IF)',
       goal: 'Prüftaste, Berührungsspannung, Auslösezeit, Auslösestrom',
-      minutes: 7,
+      minutes: 8,
       cards: [
         {
           type: 'text',
@@ -320,15 +375,26 @@ Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdre
           body: `Laut Protokoll: **Nennstrom 16 A, Nennfehlerstrom 10 mA**. Laut Schaltplan **Typ A**. Er schützt die Steckdose -XD11.
 
 1. **Prüftaste „T“** drücken: Der RCD muss auslösen. Das gehört zur Erprobung, ersetzt aber die Messung nicht. Danach wieder einschalten.
-2. **Prüfstecker** in die Steckdose -XD11.
-3. Am Gerät (Softkeys) die Daten des RCD einstellen: **10 mA, Typ A, 1×IΔN**, Kurvenform **~** (Sinus).`,
+2. **Schuko-Einsatz** auf den Prüfstecker und in die Steckdose -XD11.
+3. Am Gerät die Daten des RCD einstellen:
+   - Softkey 1: **10 mA**, Typ **A** (Nennstrom 16 A)
+   - Softkey 2: **1×IΔN**, Wellenform **Sinus ~**, Netzform TN/TT
+   - Limits: UL **< 50 V**
+
+> Achtung: Steht am Gerät noch 30 mA, misst es die Berührungsspannung schon mit 10 mA. Dann löst euer 10-mA-RCD bereits dabei aus.`,
         },
         {
           type: 'text',
           title: 'Messen und bewerten',
-          body: `**Stellung IΔN:** Start mit **„~“ am Prüfkopf**. Das Gerät misst zuerst die **Berührungsspannung UIΔN**, ohne dass der RCD auslöst, und löst ihn dann aus. Angezeigt wird die **Auslösezeit tA**.
+          body: `**Stellung IΔN:**
+1. **START (▼)**: misst mit ⅓ IΔN die **Berührungsspannung UIΔN** (und RE). Der RCD löst nicht aus.
+2. **IΔN (~)**: Auslöseprüfung mit IΔN → **Auslösezeit tA**. Die LED MAINS/NETZ blinkt rot: Der RCD hat abgeschaltet.
 
-**Stellung IF:** Start mit **„~“**. Der Prüfstrom steigt an, bis der RCD auslöst. Angezeigt wird der **Auslösestrom**.
+**Stellung IF:**
+1. **START (▼)**: Berührungsspannung
+2. **IΔN (~)**: Der Prüfstrom steigt ab 0,3 × IΔN an, bis der RCD auslöst → **Auslösestrom IΔ**
+
+Nach jeder Auslösung den RCD wieder einschalten.
 
 | Messung | Vorgabe im Protokoll |
 |---|---|
@@ -336,14 +402,16 @@ Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdre
 | Auslösezeit | **≤ 200 ms** |
 | Auslösestrom | **5–10 mA** (50–100 % von IΔN) |
 
-> Achtung: Das Gerät zeigt als Grenze **< 300 ms**, euer Protokoll verlangt **≤ 200 ms**. Bewerte immer nach dem **Protokoll**. 245 ms wären am Gerät „ok“, im Protokoll aber **nein**.`,
+> Achtung: Das Gerät zeigt als Grenze **< 300 ms**, euer Protokoll verlangt **≤ 200 ms**. Bewerte immer nach dem **Protokoll**. 245 ms wären am Gerät „ok“, im Protokoll aber **nein**.
+
+> Merke: Die LED **RCD/FI** leuchtet rot, wenn der RCD nicht innerhalb von 400 ms auslöst (beim IF-Test: nicht vor Erreichen von IΔN).`,
         },
         {
           type: 'quiz',
-          question: 'Am Gerät ist noch IΔN = 30 mA eingestellt. Was ist das Problem?',
-          options: ['Kein Problem', 'Der 10-mA-RCD wird mit dem dreifachen Strom geprüft – die Auslösezeit bei IΔN ist so nicht nachgewiesen', 'Der RCD geht kaputt', 'Die Berührungsspannung wird zu klein'],
+          question: 'Am Gerät ist noch IΔN = 30 mA eingestellt. Was passiert beim Druck auf START?',
+          options: ['Nichts Besonderes', 'Das Gerät misst mit ⅓ von 30 mA = 10 mA – euer 10-mA-RCD löst schon bei der Berührungsspannung aus', 'Das Gerät schaltet ab', 'Die Berührungsspannung wird zu klein angezeigt'],
           correct: 1,
-          explain: 'Geprüft wird mit dem Nennfehlerstrom des eingebauten RCD: 10 mA.',
+          explain: 'Die Berührungsspannung misst das Gerät mit ⅓ des eingestellten Nennfehlerstroms. Für den eingebauten RCD stellst du 10 mA ein.',
         },
         {
           type: 'quiz',
@@ -378,11 +446,15 @@ Euer Protokoll misst die **Netzinnenimpedanz ZL-N** (L1–N) an der Steckdose un
         {
           type: 'text',
           title: 'Am Gerät',
-          body: `1. Drehschalter auf **ZL-N**, Prüfstecker in -XD11.
-2. Softkey mit der Sicherung: **10 A, Typ B** einstellen (Querschnitt 1,5 mm²).
-3. Mit **„▽“ am Prüfkopf** (oder ON/START) starten. Das Gerät zeigt **ZL-N** in Ω und **IK** in A.
+          body: `1. Drehschalter **ZL-N**, Softkey Anschluss **Schuko**, Prüfstecker in -XD11.
+2. Softkey Sicherung: **10 A, Typ B**, 1,5 mm².
+3. **START (▼)**. Das Gerät zeigt **ZL-N** in Ω und **IK** in A.
 
-Das Gerät zeigt bei der Einstellung **„IK: 2/3 Z“** die Grenze **IK > 75 A** an (5 × 10 A × 1,5). Das ist strenger als die 65 A im Protokoll. Eingetragen wird nach dem Protokoll.`,
+Der Softkey **Limits** legt fest, wie das Gerät IK bewertet: **Ia** (ohne Zuschlag), **2/3 Z** oder **3/4 Z**. Bei „2/3 Z“ zeigt das Gerät für B 10 A die Grenze **IK > 75 A** (5 × 10 A × 1,5). Das ist strenger als die 65 A im Protokoll. Eingetragen wird nach dem Protokoll.
+
+> Tipp: **HELP** nach der Messung zeigt, welche Sicherungen bei diesem IK noch zulässig wären.
+
+> Achtung: Die **IΔN-Taste (~)** startet in ZL-N die **ZOFFSET**-Messung für Verlängerungsleitungen. Mit dem Schuko-Einsatz brauchst du das nicht.`,
         },
         {
           type: 'quiz',
@@ -402,7 +474,7 @@ Das Gerät zeigt bei der Einstellung **„IK: 2/3 Z“** die Grenze **IK > 75 A*
         {
           type: 'text',
           title: 'Zum Schluss',
-          body: `1. Messzubehör entfernen, **Motorstecker wieder in -XD13**.
+          body: `1. Messzubehör entfernen (3-Pol-Adapter aus -XD13), **Motorstecker wieder in -XD13**.
 2. Alles betriebsbereit: Netzteil angeschlossen, Trennklemme geschlossen, keine Brücke, alle LS-Schalter und der RCD ein.
 3. **Erprobung von Hand** (Pneumatik: Dichtheit bei 3 bar, Betriebsdruck 5 bar, Handhilfsbetätigung, Drosseln …).
 4. **Funktionskontrolle**: NOT-AUS, Tippbetrieb, Automatikbetrieb, Signal- und Meldeleuchten.

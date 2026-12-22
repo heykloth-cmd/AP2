@@ -4,8 +4,8 @@ import {
   functionCheck,
   ISO_ROWS,
   newSession,
+  cyclePol,
   pressIdn,
-  pressOffset,
   pressStart,
   rcdTestButton,
   RLO_ROWS,
@@ -14,6 +14,7 @@ import {
   setPlant,
   SICHT_ITEMS,
   storeToProtocol,
+  toggleRoffset,
   U_ROWS,
   type Protocol,
   type Session,
@@ -42,11 +43,14 @@ function perfectRun(s: Session) {
   setPlant(s, { tipA: 'XD2:1', tipB: 'XD2:7' });
   const vf = pressStart(s);
   expect(vf.m?.value).toBe(0);
-  // Niederohm
+  // Niederohm: ROFFSET für die Verlängerungsleitung (ON, kurzschließen, IΔN, bestätigen mit IΔN)
   s.dev.pos = 'RLO';
+  toggleRoffset(s);
   setPlant(s, { tipA: 'KURZ', tipB: 'KURZ' });
-  pressOffset(s);
+  pressIdn(s);
+  pressIdn(s);
   expect(s.dev.offset).not.toBeNull();
+  expect(s.dev.offsetOk).toBe(true);
   for (const row of RLO_ROWS) {
     setPlant(s, { tipA: 'AST', tipB: row.point });
     const r = measureAndStore(s, pr);
@@ -97,7 +101,9 @@ function perfectRun(s: Session) {
   pr.rcd.taOk = ta <= 200 ? 'ja' : 'nein';
   setPlant(s, { fb1: true });
   s.dev.pos = 'IF';
-  const iF = measureAndStore(s, pr);
+  pressStart(s);
+  const iF = pressIdn(s);
+  expect(storeToProtocol(iF.m!, pr).ok).toBe(true);
   pr.rcd.ifOk = iF.m!.value! >= 5 && iF.m!.value! <= 10 ? 'ja' : 'nein';
   pr.rcd.all = pr.rcd.taOk === 'ja' && pr.rcd.ifOk === 'ja' ? 'ja' : 'nein';
   setPlant(s, { fb1: true });
@@ -200,19 +206,121 @@ describe('typische Fehler', () => {
     expect(r.rows[1]!.limit).toBe('>75,0A');
   });
 
-  it('„~“ am Prüfkopf startet IΔN komplett (UIΔN und tA) und IF', () => {
+  it('IΔN: erst START (Berührungsspannung), dann ~ (Auslöseprüfung)', () => {
     const s = newSession(scn, 5);
     s.dev.on = true;
     Object.assign(s.dev, { pos: 'IΔN', rcdIn: 10, rcdType: 'A' });
     setPlant(s, { plugTester: true });
+    expect(pressIdn(s).msg).toMatch(/Erst mit START/);
+    expect(pressStart(s).m?.kind).toBe('UIDN');
+    expect(s.plant.fb1).toBe(true);
     const r = pressIdn(s);
     expect(r.m?.kind).toBe('IDN');
     expect(typeof r.m?.extra.ta).toBe('number');
     expect(s.plant.fb1).toBe(false);
-    setPlant(s, { fb1: true });
-    s.dev.pos = 'IF';
-    const f = pressIdn(s);
-    expect(f.m?.kind).toBe('IF');
+    expect(r.leds.mains).toBe('redblink');
+  });
+
+  it('IF: START misst die Berührungsspannung, ~ startet den ansteigenden Prüfstrom', () => {
+    const s = newSession(scn, 5);
+    s.dev.on = true;
+    Object.assign(s.dev, { pos: 'IF', rcdIn: 10, rcdType: 'A' });
+    setPlant(s, { plugTester: true });
+    expect(pressStart(s).m?.kind).toBe('UIF');
+    expect(s.plant.fb1).toBe(true);
+    expect(pressIdn(s).m?.kind).toBe('IF');
+    expect(s.plant.fb1).toBe(false);
+  });
+
+  it('30 mA eingestellt: der 10-mA-RCD löst schon bei der Berührungsspannung aus', () => {
+    const s = newSession(scn, 5);
+    s.dev.on = true;
+    s.dev.pos = 'IΔN';
+    setPlant(s, { plugTester: true });
+    expect(pressStart(s).msg).toMatch(/schon bei der Messung/);
+    expect(s.plant.fb1).toBe(false);
+  });
+
+  it('ROFFSET: Warnhinweis, ▼ bricht ab, zweites IΔN misst', () => {
+    const s = newSession(scn, 6);
+    setPlant(s, { plugged: false });
+    s.dev.on = true;
+    s.dev.pos = 'RLO';
+    expect(pressIdn(s).msg).toMatch(/OFF/);
+    toggleRoffset(s);
+    setPlant(s, { tipA: 'KURZ', tipB: 'KURZ' });
+    pressIdn(s);
+    expect(s.dev.offsetPrompt).toBe(true);
+    pressStart(s);
+    expect(s.dev.offsetPrompt).toBe(false);
+    expect(s.dev.offset).toBeNull();
+    pressIdn(s);
+    pressIdn(s);
+    expect(s.dev.offset).toBe(s.truth.lead);
+    setPlant(s, { tipA: 'AST', tipB: 'XD0' });
+    const r = pressStart(s);
+    expect(r.m!.extra.offset).toBe(true);
+    expect(r.m!.value).toBeCloseTo(s.truth.pe.XD0!, 2);
+    expect(r.bottom).toMatch(/ROFFSET/);
+  });
+
+  it('Polung wechseln löscht den ROFFSET', () => {
+    const s = newSession(scn, 6);
+    setPlant(s, { plugged: false });
+    s.dev.on = true;
+    s.dev.pos = 'RLO';
+    toggleRoffset(s);
+    setPlant(s, { tipA: 'KURZ', tipB: 'KURZ' });
+    pressIdn(s);
+    pressIdn(s);
+    expect(s.dev.offset).not.toBeNull();
+    expect(cyclePol(s).msg).toMatch(/neu ermittelt/);
+    expect(s.dev.offset).toBeNull();
+  });
+
+  it('ROFFSET ohne Kurzschluss ermittelt: Messung zählt nicht, Werte können negativ werden', () => {
+    const s = newSession(scn, 6);
+    setPlant(s, { plugged: false });
+    s.dev.on = true;
+    s.dev.pos = 'RLO';
+    toggleRoffset(s);
+    setPlant(s, { tipA: 'AST', tipB: 'TUER' });
+    pressIdn(s);
+    pressIdn(s);
+    expect(s.dev.offsetOk).toBe(false);
+    setPlant(s, { tipB: 'XD0' });
+    const r = pressStart(s);
+    expect(r.m!.extra.offset).toBe(false);
+    expect(r.m!.value!).toBeLessThan(0);
+  });
+
+  it('RISO: kurzgeschlossene Messspitzen zeigen < 1 kΩ', () => {
+    const s = newSession(scn, 6);
+    s.dev.on = true;
+    s.dev.pos = 'RISO';
+    setPlant(s, { tipA: 'KURZ', tipB: 'KURZ' });
+    expect(pressStart(s).msg).toMatch(/1 kΩ/);
+  });
+
+  it('Einsatz am Prüfstecker: Schuko-Einsatz nimmt die Messspitzen ab', () => {
+    const s = newSession(scn, 6);
+    setPlant(s, { tipA: 'XD2:1', tipB: 'XD2:7' });
+    setPlant(s, { plugTester: true });
+    expect(s.plant.tipA).toBeNull();
+    expect(s.plant.tipB).toBeNull();
+  });
+
+  it('Softkey Anschluss muss zum Einsatz passen (U und ZL-N)', () => {
+    const s = newSession(scn, 6);
+    s.dev.on = true;
+    s.dev.pos = 'U';
+    setPlant(s, { plugTester: true });
+    expect(pressStart(s).msg).toMatch(/Schuko/);
+    s.dev.uConn = 'schuko';
+    expect(pressStart(s).m?.kind).toBe('U-STECKER');
+    s.dev.pos = 'ZL-N';
+    s.dev.zConn = '2pol';
+    expect(pressStart(s).msg).toMatch(/Schuko/);
   });
 
   it('QA5 unter Spannung nur mit quittiertem NOT-AUS', () => {
