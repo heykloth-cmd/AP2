@@ -1,67 +1,64 @@
 /**
- * Kapitel 11: Erstprüfung nach DIN VDE 0100-600 am Schaltschrank des Achsenmodells.
+ * Kapitel 11: Inbetriebnahme nach DIN VDE 0100-600 – nach dem betrieblichen Protokoll
+ * und dem Prüfgerät PROFITEST MXTRA.
  */
 import type { Chapter } from './types';
 
 export const VDE_CHAPTER: Chapter = {
   id: 'k11',
-  title: 'Prüfen nach VDE 0100-600',
+  title: 'Inbetriebnahme nach VDE 0100-600',
   icon: '🔍',
   lessons: [
     {
       id: 'l-vde-ablauf',
-      title: 'Warum und wie prüfen?',
-      goal: 'Besichtigen, Erproben, Messen – in der richtigen Reihenfolge',
+      title: 'Ablauf und Sicherheit',
+      goal: 'Was wird in welcher Reihenfolge geprüft?',
       minutes: 6,
       cards: [
         {
           type: 'text',
-          title: 'Erstprüfung vor der Inbetriebnahme',
-          body: `Bevor eine elektrische Anlage zum ersten Mal eingeschaltet und benutzt wird, muss sie nach **DIN VDE 0100-600** geprüft werden (Erstprüfung). Das gilt auch nach einer **Erweiterung, Änderung oder Instandsetzung**.
+          title: 'Warum prüfen?',
+          body: `Bevor eine Anlage nach dem Errichten oder einer **Änderung** in Betrieb geht, wird sie nach **DIN VDE 0100-600** geprüft. Euer Protokoll kreuzt „Änderung“ an: Ihr baut die Anlage ja um.
 
-Ziel: Die Schutzmaßnahmen wirken. Bei einem Fehler darf niemand einen gefährlichen Schlag bekommen.
+Ziel: Die Schutzmaßnahmen wirken, und bei einem Fehler bekommt niemand einen gefährlichen Schlag.
 
-> Prüfung: In eurem Heft steht, dass das Protokoll der Vorbereitung **am Prüfungstag mitgebracht** werden muss und dass **für die Inbetriebnahme am Prüfungstag ein weiteres Protokoll** ausgefüllt wird. Du prüfst also mindestens zweimal.`,
+> Prüfung: Die Inbetriebnahme nach VDE 0100-600 ist nur durch oder im Beisein einer **Elektrofachkraft** zulässig. So steht es auch in eurer Sicherheitsunterweisung.`,
         },
         {
           type: 'text',
-          title: 'Die drei Teile',
-          body: `1. **Besichtigen**: ohne Messgerät. Stimmen Unterlagen, Betriebsmittel, Leitungen, Klemmen, Kennzeichnung, Abdeckungen und Sicherungen?
-2. **Erproben**: Funktionen testen, z. B. die Prüftaste des RCD, NOT-AUS, die Funktion der Anlage.
-3. **Messen**: mit dem Installationstester (Prüfgerät nach DIN EN 61557 / VDE 0413).
-
-Messreihenfolge:
-
-| Zustand | Messung | Stellung am Gerät |
+          title: 'Reihenfolge nach eurem Protokoll',
+          body: `| Nr. | Teil | Zustand |
 |---|---|---|
-| **spannungsfrei** | Durchgängigkeit des Schutzleiters | **RLO** |
-| **spannungsfrei** | Isolationswiderstand | **RISO** |
-| unter Spannung | RCD: Berührungsspannung, Auslösezeit (Auslösestrom) | **IΔN** (**IF**) |
-| unter Spannung | Spannung und Drehfeld | **U** |
+| 1 | Besichtigung (Mechanik, Pneumatik, **Elektrik**) | spannungsfrei |
+| 2 | **Niederohmmessung** (Schutzleiter, 14 Punkte) | spannungsfrei |
+| 3 | **Isolationsmessung** (500 V und PELV 250 V) | spannungsfrei |
+| 4 | **Betriebsspannung** (9 Werte) | unter Spannung |
+| 5 | **Drehfeld** an -XD13 | unter Spannung |
+| 6 | **RCD**: Prüftaste, Berührungsspannung, Auslösezeit, Auslösestrom | unter Spannung |
+| 7 | **Überstromschutz**: Kurzschlussstrom IK | unter Spannung |
+| 8 | Erprobung von Hand und **Funktionskontrolle** | betriebsbereit |
 
-> Merke: Erst die spannungsfreien Messungen. Ist der Schutzleiter unterbrochen, wäre es gefährlich, die Anlage einzuschalten.`,
+> Merke: Erst die spannungsfreien Messungen. Ist der Schutzleiter unterbrochen oder die Isolation kaputt, wäre das Einschalten gefährlich.`,
         },
         {
           type: 'text',
-          title: 'Sicherheit: die 5 Sicherheitsregeln',
-          body: `Für die spannungsfreien Messungen gilt:
+          title: 'Die 5 Sicherheitsregeln (DIN VDE 0105-100)',
+          body: `Vor den spannungsfreien Messungen:
 
-1. **Freischalten**: Hier den **CEE-Stecker ziehen**.
-2. **Gegen Wiedereinschalten sichern**: Den Stecker in Sichtweite ablegen oder abdecken, sodass niemand ihn einsteckt.
-3. **Spannungsfreiheit feststellen**: Zweipolig messen, z. B. mit dem Prüfgerät in Stellung **U** an den Einspeiseklemmen **-XD2**.
+1. **Freischalten**: den **Anschlussstecker (AST)** ziehen.
+2. **Gegen Wiedereinschalten sichern**: den Stecker unter Kontrolle halten, damit ihn niemand wieder einsteckt.
+3. **Spannungsfreiheit feststellen**: mit dem Prüfgerät in Stellung **U** an den Einspeiseklemmen **-XD2**, z. B. -XD2:1 gegen -XD2:7.
 4. Erden und kurzschließen
 5. Benachbarte, unter Spannung stehende Teile abdecken oder abschranken
 
-Regel 4 und 5 sind bei einem steckerfertigen Schaltschrank in der Regel nicht nötig. Sie gehören aber zu den 5 Regeln und werden oft abgefragt.
-
-> Tipp: Das Prüfgerät erkennt beim Messen von RLO und RISO Fremdspannung und sperrt die Messung. Darauf verlassen darfst du dich aber nicht: Spannungsfreiheit stellst du immer selbst fest.`,
+Regel 4 und 5 braucht ihr beim steckerfertigen Schaltschrank in der Regel nicht. Abgefragt werden sie trotzdem gern.`,
         },
         {
           type: 'quiz',
-          question: 'Welche Messung machst du zuerst?',
-          options: ['RCD-Auslösezeit', 'Drehfeld', 'Durchgängigkeit des Schutzleiters', 'Spannung an der Steckdose'],
-          correct: 2,
-          explain: 'Zuerst die spannungsfreien Messungen, und von denen zuerst den Schutzleiter. Ohne intakten Schutzleiter ist jede Messung unter Spannung gefährlich.',
+          question: 'Welche Messung kommt laut eurem Protokoll direkt nach der Besichtigung?',
+          options: ['Isolationsmessung', 'Niederohmmessung des Schutzleiters', 'RCD-Messung', 'Drehfeldmessung'],
+          correct: 1,
+          explain: 'Erst die Durchgängigkeit des Schutzleiters, dann die Isolation – beides spannungsfrei. Danach kommen die Messungen unter Spannung.',
         },
         {
           type: 'quiz',
@@ -74,262 +71,349 @@ Regel 4 und 5 sind bei einem steckerfertigen Schaltschrank in der Regel nicht n�
     },
     {
       id: 'l-vde-geraet',
-      title: 'Das Prüfgerät',
-      goal: 'Welche Stellung am Drehschalter wofür?',
-      minutes: 6,
+      title: 'Euer Prüfgerät: PROFITEST MXTRA',
+      goal: 'Tasten, Display, Drehschalter und Zubehör',
+      minutes: 7,
       cards: [
         {
           type: 'text',
-          title: 'Der Funktionsdrehschalter',
-          body: `Bei Installationstestern wie dem **PROFITEST** von Gossen Metrawatt wählst du die Messung mit einem Drehschalter:
+          title: 'Tasten und LEDs',
+          body: `**Links neben dem Display:**
+- **ON/START** (grün, ▽): einschalten bzw. Messung starten
+- **IΔN** (ⓘ): beim RCD-Test die Auslöseprüfung auslösen
+- **ESC**: zurück bzw. abbrechen
+- **MEM**: Messwert speichern
+- **HELP**: Anschlusshilfe zur gewählten Messung
+- **OFF**: MEM und HELP gleichzeitig drücken
 
-| Stellung | Misst … | Bei eurer Prüfung |
-|---|---|---|
-| **U** | Spannung, Frequenz, Drehfeld | Spannungsfreiheit, **Drehfeld** an -XD13 |
-| **IΔN** | RCD: Berührungsspannung **UIΔN** und Auslösezeit **tA** | **ja**, an Steckdose -XD11 |
-| **IF** | RCD-Auslösestrom (ansteigender Strom) | ja (steht im Protokoll Teil 1) |
-| **ZL-PE** | Schleifenimpedanz → Abschaltbedingung | nicht gefordert (RCD vorhanden) |
-| **ZL-N** | Netzinnenimpedanz L–N | nein |
-| **RE** | Erdungswiderstand | nein |
-| **RLO** | Niederohm: **Schutzleiter** | **ja**, 8 Strecken |
-| **RISO** | **Isolationswiderstand** | **ja**, L1/L2/L3/N gegen PE |
+**Rechts:** fünf **Softkeys**. Was sie gerade bedeuten, steht im Display daneben, z. B. „10mA RCD A“, „1×IΔN“, „Limits“ oder „IK: 2/3 Z“. Damit stellst du die Parameter ein.
 
-> Achtung: Das ist der Funktionsumfang der PROFITEST-Familie. **Reihenfolge der Stellungen, Tasten und Menüs eures Modells** (z. B. MTECH+, MXTRA, INTRO) können abweichen. Schau es dir an eurem Gerät an.`,
+**Oben:** die LEDs **MAINS·NETZ**, **UL|RL** und **RCD·FI**. Sie zeigen den Netzanschluss und Grenzwertüberschreitungen an.`,
         },
         {
           type: 'text',
-          title: 'Zubehör',
-          body: `- **Prüfstecker** mit Schuko-Einsatz: für Messungen an der Steckdose (U, IΔN, IF, ZL-PE)
-- **Messleitungen mit Prüfspitzen / Krokodilklemmen**: für RLO und RISO an Klemmen und Gehäuseteilen
-- **Drehstrom-Adapter** (CEE): für Spannung/Drehfeld an der CEE-Steckdose -XD13
+          title: 'Der Drehschalter',
+          body: `An der Seite sitzt der Funktionsdrehschalter. Auf deinen Fotos sind zu sehen:
 
-**Vor dem Messen das Gerät prüfen:** Sichtprüfung (Gehäuse, Leitungen), Batterie ok, Prüfplakette/Kalibrierung gültig. Am besten einmal an einer bekannten Spannungsquelle testen.`,
+**AUTO · SETUP · IΔN · IF ◿ · ZL-PE · ZL-N · RE**
+
+Für eure Prüfung brauchst du außerdem **RLO** (Niederohm), **RISO** (Isolation) und **U** (Spannung/Drehfeld). Die Stellungen gibt es beim MXTRA. Wo genau sie auf dem Drehschalter liegen, schaust du an eurem Gerät nach.
+
+| Protokoll | Stellung | Zubehör |
+|---|---|---|
+| Spannungsfreiheit, Betriebsspannung | **U** (UL-N-PE) | Messspitzen |
+| Drehfeld | **U** (U3~) | 3-polige Messspitzen in -XD13 |
+| Niederohm | **RLO** | Messspitzen |
+| Isolation | **RISO** | Messspitzen |
+| RCD: UIΔN, Auslösezeit | **IΔN** | Prüfstecker in -XD11 |
+| RCD: Auslösestrom | **IF** | Prüfstecker in -XD11 |
+| Überstromschutz (IK) | **ZL-N** | Prüfstecker in -XD11 |`,
+        },
+        {
+          type: 'text',
+          title: 'Euer Zubehör',
+          body: `- **3-polige Messspitzen**: für Messungen zwischen zwei Klemmen (U, RLO, RISO). Alle drei Spitzen zusammen steckst du in die **CEE-Drehstromsteckdose -XD13**, um das **Drehfeld** zu messen.
+- **Prüfstecker für die Steckdose** (Schuko): Er kommt in die Steckdose **-XD11** für die RCD-Prüfung und ZL-N.
+
+> Tipp: Gerät vor dem Messen prüfen: Gehäuse und Leitungen unbeschädigt, Batterie in Ordnung, Prüfplakette gültig.`,
         },
         {
           type: 'quiz',
-          question: 'Du willst die Durchgängigkeit des Schutzleiters messen. Auf welche Stellung drehst du?',
+          question: 'Womit startest du beim RCD-Test die eigentliche Auslöseprüfung (Auslösezeit)?',
+          options: ['Mit ESC', 'Mit der Taste IΔN – nachdem ON/START die Berührungsspannung gemessen hat', 'Mit MEM', 'Mit HELP'],
+          correct: 1,
+          explain: 'Im Simulator: ON/START misst zuerst UIΔN ohne Auslösung, die IΔN-Taste löst dann die Auslöseprüfung aus. Prüfe den genauen Ablauf an eurem Gerät.',
+        },
+        {
+          type: 'quiz',
+          question: 'In welche Stellung drehst du für die Schutzleitermessung?',
           options: ['RISO', 'RLO', 'ZL-PE', 'RE'],
           correct: 1,
-          explain: 'RLO = Niederohmmessung (R „low“). RISO wäre der Isolationswiderstand, ZL-PE die Schleifenimpedanz unter Spannung.',
-        },
-        {
-          type: 'quiz',
-          question: 'Mit welcher Stellung prüfst du das Drehfeld an der CEE-Steckdose?',
-          options: ['IΔN', 'U', 'RLO', 'ZL-N'],
-          correct: 1,
-          explain: 'In Stellung U zeigt das Gerät Spannungen und – mit Drehstromadapter – die Drehrichtung an.',
+          explain: 'RLO = Niederohmmessung (R „low“). RISO ist der Isolationswiderstand, ZL-PE die Schleifenimpedanz.',
         },
       ],
     },
     {
       id: 'l-vde-pe',
-      title: 'Schutzleiter messen (RLO)',
-      goal: 'Niederohmig und durchgängig – mit Berechnung',
+      title: 'Niederohmmessung (RLO)',
+      goal: '14 Messpunkte, ROFFSET, Grenzwert berechnen',
       minutes: 8,
       cards: [
         {
           type: 'text',
           title: 'Worum geht es?',
-          body: `Alle berührbaren leitfähigen Teile (Gehäuse, Montageplatte, Tür, Gestell, Netzteil, Motor) müssen **niederohmig** mit dem Schutzleiter verbunden sein. Nur dann löst bei einem Körperschluss die Schutzeinrichtung aus, und es bleibt keine gefährliche Berührungsspannung stehen.
+          body: `Alle leitfähigen, berührbaren Teile müssen **niederohmig mit dem Schutzleiter** verbunden sein. Nur dann löst bei einem Körperschluss die Schutzeinrichtung aus.
 
-Gemessen wird immer **vom PE-Kontakt des CEE-Steckers** zum jeweiligen Teil, so wie in der Tabelle eures Protokolls.
+Gemessen wird immer **vom PE-Kontakt des Anschlusssteckers (AST)** zu jedem Messpunkt: -XD0:PE, -XD2:PE, -XD3:PE, -XDPE, -XD10:PE, -XD12:PE, -XD13:PE, -XDPELV, -TB1:PE, Bedientableau, Montageplatte, Tisch, Tür und Steckdose. Das sind **14 Messpunkte**.
 
-Vorgaben aus euren Unterlagen: **Messstrom mindestens 200 mA** bei **4–24 V**. Gemessen wird **spannungsfrei**.`,
+Gemessen wird **spannungsfrei** mit einem Messstrom von **mindestens 200 mA**.`,
         },
         {
           type: 'text',
           title: 'So misst du',
-          body: `1. Anlage freischalten (Stecker ziehen) und Spannungsfreiheit feststellen.
+          body: `1. Freischalten und Spannungsfreiheit feststellen.
 2. Drehschalter auf **RLO**.
-3. **Offset / Nullabgleich**: Beide Messspitzen zusammenhalten und abgleichen. Das Gerät zieht den Widerstand der Messleitungen (oft 0,05–0,1 Ω) danach selbst ab.
-4. Spitze 1 an den PE-Kontakt des CEE-Steckers, Spitze 2 an das Teil, **blanke** Stelle, Lack abkratzen bzw. am PE-Bolzen messen.
-5. **START**. Das Gerät misst in beiden Stromrichtungen (±) und zeigt den größeren Wert.
-6. Wert ins Protokoll, mit dem berechneten Wert vergleichen.
+3. **ROFFSET**: Beide Messspitzen **kurzschließen** und ROFFSET drücken. Ab dann zieht das Gerät den Widerstand der Messleitungen ab.
+4. Spitze 1 an den **PE-Kontakt des AST**, Spitze 2 an den Messpunkt, und zwar an eine blanke Stelle (Lack!).
+5. **ON/START**. Das Gerät misst in beiden Stromrichtungen (±).
+6. **MEM**, Wert mit dem Grenzwert der Zeile vergleichen, ja/nein ankreuzen.
 
-> Achtung: Beim Messen an der Tür oder am Gestell die Teile bewegen. Ein Wackelkontakt zeigt sich oft erst dann.`,
+> Achtung: Ohne ROFFSET misst du die Messleitungen mit, oft über 0,1 Ω. Bei Grenzwerten von 0,05–0,14 Ω wäre dann jede Messung „nicht in Ordnung“.`,
         },
         {
           type: 'text',
-          title: 'Erwarteten Widerstand berechnen',
-          body: `Formel aus euren Unterlagen:
+          title: 'Grenzwert nach eurem Protokoll',
+          body: `Euer Protokoll rechnet jede Klemmstelle wie **1 m zusätzliche Leitung**:
 
-**R = Länge · R′ + Anzahl Klemmstellen · 15 mΩ**
+**R = (Klemmstellen · 1 m + Leitungslänge) / (γ · A)**, γ(Kupfer) = **56 m/(Ω·mm²)**
 
-R′ für Kupfer bei 30 °C:
+Beispiel Zeile 1, AST → -XD0:PE: 1,8 m, 2,5 mm², 5 Klemmstellen
 
-| Querschnitt | R′ |
-|---|---|
-| 1,5 mm² | 12,5755 mΩ/m |
-| 2,5 mm² | 7,5661 mΩ/m |
-| 4 mm² | 4,7392 mΩ/m |
+R = (5 · 1 m + 1,8 m) / (56 · 2,5) = 6,8 / 140 = 0,0486 Ω → Grenzwert **≤ 0,05 Ω**
 
-Beispiel aus dem Heft: CEE-Stecker → Stecker -XD13, 1,5 mm², 0,6 m + 0,5 m = **1,1 m**, **6** Klemmstellen:
+**Bewertung:** Messwert ≤ Grenzwert → **ja**. Darüber oder „unterbrochen“ → **nein**, dann die Ursache suchen (lose Klemme, fehlende Verbindung, Lack).
 
-R = 1,1 m · 12,5755 mΩ/m + 6 · 15 mΩ = 13,833 mΩ + 90 mΩ = **103,833 mΩ**
-
-**Bewertung:** Liegt der Messwert **unter oder etwa beim** berechneten Wert, ist der Schutzleiter **i. O.** Liegt er **deutlich darüber** oder zeigt das Gerät „unterbrochen“, ist er **n. i. O.** Dann suchst du die Ursache: lose Klemme, fehlende Verbindung, Lack. Euer Prüfungsausschuss kann auch einen eigenen Vorgabewert nennen.`,
+> Merke: Im Heft der Teil-1-Prüfung steht eine andere Näherung: R′ aus der Tabelle plus 15 mΩ je Klemmstelle. Beide schätzen den zu erwartenden Wert ab. Benutze die Formel aus eurem Protokoll.`,
         },
         {
           type: 'quiz',
-          question: 'Schaltschranktür: 1,4 m Leitung 1,5 mm², 6 Klemmstellen. Welcher Widerstand ist zu erwarten?',
-          options: ['17,6 mΩ', '90,0 mΩ', '107,6 mΩ', '1,076 Ω'],
+          question: 'Steckdose: 2,6 m Leitung, 2,5 mm², 9 Klemmstellen. Welcher Grenzwert ergibt sich?',
+          options: ['≤ 0,02 Ω', '≤ 0,05 Ω', '≤ 0,08 Ω', '≤ 0,8 Ω'],
           correct: 2,
-          explain: '1,4 m · 12,5755 mΩ/m = 17,6 mΩ, plus 6 · 15 mΩ = 90 mΩ, zusammen 107,6 mΩ.',
+          explain: '(9 · 1 m + 2,6 m) / (56 · 2,5) = 11,6 / 140 = 0,083 Ω → ≤ 0,08 Ω, wie in eurem Protokoll.',
         },
         {
           type: 'quiz',
-          question: 'Du hast den Offset vergessen. Was passiert?',
-          options: ['Die Messung startet nicht', 'Der Messwert ist um den Widerstand der Messleitungen zu groß', 'Der Messwert ist zu klein', 'Nichts – der Offset ist nur für RISO'],
+          question: 'Wie gleichst du die Messleitungen ab (ROFFSET)?',
+          options: ['Spitzen an AST und -XDPE halten', 'Beide Messspitzen kurzschließen und ROFFSET drücken', 'Gerät aus- und wieder einschalten', 'Gar nicht, das macht das Gerät allein'],
           correct: 1,
-          explain: 'Ohne Nullabgleich misst du die Messleitungen mit, das sind oft 70–100 mΩ. Bei Sollwerten um 100 mΩ kann das aus einem guten Ergebnis ein schlechtes machen.',
+          explain: 'Mit kurzgeschlossenen Spitzen misst das Gerät nur die Leitungen und speichert den Wert als Offset.',
         },
       ],
     },
     {
       id: 'l-vde-iso',
-      title: 'Isolationswiderstand (RISO)',
-      goal: 'Prüfspannung, Grenzwerte und Vorbereitung',
-      minutes: 8,
+      title: 'Isolationsmessung (RISO)',
+      goal: 'Vorbereitung, 500 V und PELV mit 250 V',
+      minutes: 9,
       cards: [
         {
           type: 'text',
-          title: 'Prüfspannung und Grenzwerte',
-          body: `Bei der Isolationsmessung legt das Gerät eine **Gleichspannung** zwischen die aktiven Leiter und PE und misst den Widerstand der Isolierung.
+          title: 'Vorbereitung laut Protokoll',
+          body: `Bevor du misst:
 
-| Nennspannung des Stromkreises | Prüfspannung | Grenzwert |
-|---|---|---|
-| SELV / PELV (z. B. 24 V) | **250 V DC** | **≥ 0,5 MΩ** |
-| bis 500 V (230/400 V) | **500 V DC** | **≥ 1 MΩ** |
-| über 500 V | 1000 V DC | ≥ 1 MΩ |
+1. **Verbraucher abklemmen**: Netzteil **-TB1**. Und für die Messungen zwischen den Außenleitern den **Motor aus -XD13 abstecken**, sonst misst du die Motorwicklung.
+2. **PELV-Trennklemme öffnen**: Sie verbindet L− (0 V) mit PE.
+3. **24-V-Ebene brücken**: L+ und L− verbinden, damit die Prüfspannung nicht über der Elektronik liegt.
+4. **Schalteinrichtungen schließen**: Hauptschalter -QB1, LS-Schalter, RCD, Schütze -QA2/-QA3 und -QA5. Spannungsfrei schließt du die Schütze von Hand. Sonst misst du nur bis zum offenen Kontakt.
 
-Bei einer neuen, trockenen Anlage misst man meist **hunderte MΩ**. Werte knapp über 1 MΩ sind zwar „i. O.“, deuten aber auf ein Problem hin.`,
+> Achtung: Die Brücke auf der 24-V-Ebene ist nur für die spannungsfreie Messung. Steckt sie noch, wenn du wieder einschaltest, ist das ein **Kurzschluss**.`,
         },
         {
           type: 'text',
-          title: 'Vorbereitung – das wird oft vergessen!',
-          body: `1. **Spannungsfrei**: Stecker gezogen, Spannungsfreiheit festgestellt.
-2. **Hauptschalter -QB1 EIN**, damit alles dahinter mitgemessen wird. Sonst misst du nur bis zum Schalter.
-3. **Empfindliche Elektronik abklemmen**: Netzteil -TB1, SPS, Steckernetzteile. 500 V können sie beschädigen, und ihre Entstörkondensatoren verfälschen den Messwert.
-4. Messen: **L1, L2, L3 und N jeweils gegen PE**, so stehen sie auch im Protokoll.
-5. **PELV-Kreis (24 V)**: Bei euch verbindet die **Trennklemme -X_PELV** den 0-V-Leiter mit PE. Für die Messung öffnen, mit **250 V** messen und danach **wieder schließen**!
-6. **Zurückbauen**: Netzteil wieder anschließen, Trennklemme schließen.
+          title: 'Prüfspannung und Grenzwerte',
+          body: `| Stromkreis | Prüfspannung | Vorgabewert |
+|---|---|---|
+| 230/400 V | **500 V DC** | **≥ 1 MΩ** |
+| PELV 24 V | **250 V DC** | **≥ 0,5 MΩ** |
 
-> Merke: Hinter offenen Schützen (QA2, QA3, QA5, QA6) wird nicht mitgemessen. Die Motorleitung prüfst du deshalb zusätzlich an -XD3/-XD13 bzw. am Motorabgang.`,
+**Gemessen werden (Zeilen 1–12):**
+- L1, L2, L3, N jeweils gegen PE (an -XD2)
+- L1–L2, L1–L3, L2–L3, L1–N, L2–N, L3–N
+- -X1:1 (L+) und -X1:6 (L−) jeweils gegen -XPE:1 (mit 250 V)
+
+Neue Anlagen haben meist **hunderte MΩ**. Nach der Messung entlädt das Gerät die Anlage.`,
+        },
+        {
+          type: 'text',
+          title: 'Danach: zurückbauen!',
+          body: `„Vorherige Maßnahmen rückgängig machen“ steht nicht umsonst im Protokoll:
+
+- Brücke auf der 24-V-Ebene **entfernen**
+- PELV-Trennklemme **schließen**
+- Netzteil -TB1 **wieder anschließen**
+- Schütze loslassen
+
+Den Motor lässt du für die Drehfeldmessung noch abgesteckt.`,
         },
         {
           type: 'quiz',
-          question: 'Welche Prüfspannung nimmst du für L1 gegen PE in eurem 400-V-Schaltschrank?',
+          question: 'L1–N zeigt 0,03 MΩ. Was ist am wahrscheinlichsten?',
+          options: ['Isolationsfehler im Kabel', 'Das Netzteil -TB1 ist noch angeschlossen', 'Die Prüfspannung ist zu hoch', 'Der RCD ist defekt'],
+          correct: 1,
+          explain: 'Das Netzteil hängt zwischen L1 und N – du misst seinen Eingang. Deshalb steht im Protokoll „Verbraucher abklemmen (Netzteil)“. 500 V können es außerdem beschädigen.',
+        },
+        {
+          type: 'quiz',
+          question: 'Welche Prüfspannung nimmst du für -X1:1 (L+) gegen -XPE:1?',
           options: ['50 V', '250 V', '500 V', '1000 V'],
-          correct: 2,
-          explain: 'Für Stromkreise bis 500 V Nennspannung: 500 V DC, Grenzwert ≥ 1 MΩ.',
+          correct: 1,
+          explain: 'Für den PELV-Kreis 250 V DC, Vorgabewert ≥ 0,5 MΩ.',
+        },
+      ],
+    },
+    {
+      id: 'l-vde-spannung',
+      title: 'Betriebsspannung und Drehfeld',
+      goal: '9 Spannungen und das Drehfeld mit -QA5',
+      minutes: 7,
+      cards: [
+        {
+          type: 'text',
+          title: 'Betriebsspannung',
+          body: `Unter Spannung (Stecker gesteckt, -QB1 ein) misst du in Stellung **U** mit zwei Messspitzen:
+
+| Messpunkte | Vorgabe |
+|---|---|
+| L1–L2, L1–L3, L2–L3 | 400 V AC |
+| L1–N, L2–N, L3–N | 230 V AC |
+| N–PE | 0 V AC |
+| -X1:1 (L+) – -X1:6 (L−) | 24 V DC |
+| -X1:1 (L+) – -XPE:1 | 24 V DC |
+
+> Tipp: Schwankt L+ gegen PE oder zeigt Unsinn? Dann ist die PELV-Trennklemme noch offen. Die 24-V-Ebene hat dann keinen Bezug zu PE.`,
+        },
+        {
+          type: 'text',
+          title: 'Drehfeld an -XD13',
+          body: `Die CEE-Steckdose **-XD13** für den Motor hängt **hinter -QA2/-QA3 und dem Wendeschütz -QA5/-QA6**. Ohne betätigten Schütz liegt dort **keine Spannung** an.
+
+So misst du:
+1. Motorstecker aus -XD13 ziehen und die **3-poligen Messspitzen** in L1, L2, L3 stecken.
+2. NOT-AUS quittieren: -QA2/-QA3 ziehen an.
+3. **-QA5 betätigen** (Linksfahrt).
+4. Drehschalter **U**, Softkey **U3~**, ON/START.
+
+Vorgabe laut Protokoll: **„Für Linksfahrt (-QA5 betätigt) muss das Rechtsdrehfeld an der Steckdose anliegen.“**
+
+> Merke: Mit **-QA6** zeigt das Gerät ein **Linksdrehfeld**. Das ist richtig so, denn der Wendeschütz tauscht zwei Außenleiter, damit der Motor andersherum läuft.`,
         },
         {
           type: 'quiz',
-          question: 'Du misst N gegen PE: 0,38 MΩ. Was gilt?',
-          options: ['i. O., weil größer 0', 'i. O., weil über 0,25 MΩ', 'n. i. O., weil unter 1 MΩ', 'Messung wiederholen mit 1000 V'],
-          correct: 2,
-          explain: 'Bei 500 V Prüfspannung muss der Isolationswiderstand mindestens 1 MΩ betragen. 0,38 MΩ: Mangel, Fehler suchen (gequetschte Ader, Feuchtigkeit, falsch angeschlossenes Gerät).',
+          question: 'Du misst an -XD13 und das Gerät zeigt 0 V. Was fehlt am ehesten?',
+          options: ['Der RCD hat ausgelöst', '-QA5 ist nicht betätigt (oder NOT-AUS nicht quittiert)', 'Die Isolation ist defekt', 'Der Offset fehlt'],
+          correct: 1,
+          explain: '-XD13 hängt hinter -QA2/-QA3 und dem Wendeschütz. Erst wenn -QA5 anzieht, liegt Spannung an.',
+        },
+        {
+          type: 'quiz',
+          question: 'Mit -QA5 betätigt zeigt das Gerät „Linksdrehfeld“. Bewertung?',
+          options: ['ja – passt', 'nein – laut Protokoll muss bei -QA5 ein Rechtsdrehfeld anliegen'],
+          correct: 1,
+          explain: 'Dann sind in der Einspeisung zwei Außenleiter vertauscht. Der Schlitten würde bei „Linksfahrt“ nach rechts fahren!',
         },
       ],
     },
     {
       id: 'l-vde-rcd',
       title: 'RCD prüfen (IΔN, IF)',
-      goal: 'Berührungsspannung, Auslösezeit, Auslösestrom',
+      goal: 'Prüftaste, Berührungsspannung, Auslösezeit, Auslösestrom',
       minutes: 7,
       cards: [
         {
           type: 'text',
-          title: 'Euer RCD: -FB1, 10 mA, Typ A',
-          body: `Im Schaltplan sitzt vor der Steckdose -XD11 ein **RCD (Fehlerstrom-Schutzschalter) mit IΔN = 10 mA, Typ A**.
+          title: 'Euer RCD: -FB1',
+          body: `Laut Protokoll: **Nennstrom 16 A, Nennfehlerstrom 10 mA**. Laut Schaltplan **Typ A**. Er schützt die Steckdose -XD11.
 
-Am Prüfgerät stellst du **genau diese Werte** ein:
-- **IΔN = 10 mA** (nicht 30 mA!)
-- **Typ A**
-- **UL = 50 V** (vereinbarte Grenze der Berührungsspannung, für besondere Bereiche 25 V)
-
-Dann den **Prüfstecker in die Steckdose -XD11**, Stellung **IΔN**, START.`,
+1. **Prüftaste „T“** drücken: Der RCD muss auslösen. Das gehört zur Erprobung, ersetzt aber die Messung nicht. Danach wieder einschalten.
+2. **Prüfstecker** in die Steckdose -XD11.
+3. Am Gerät (Softkeys) die Daten des RCD einstellen: **10 mA, Typ A, 1×IΔN**, Kurvenform **~** (Sinus).`,
         },
         {
           type: 'text',
-          title: 'Was das Gerät misst – und die Grenzwerte',
-          body: `1. **UIΔN** – die Berührungsspannung, die bei Fehlerstrom IΔN am Gehäuse entstehen würde. Das Gerät misst sie mit kleinem Strom, **ohne** dass der RCD auslöst. Sie muss **≤ UL (50 V)** sein.
-2. **tA** – die **Auslösezeit** bei IΔN. Für einen normalen (nicht selektiven) RCD: **≤ 300 ms**. Typisch sind 10–40 ms.
-3. **IF** (Stellung IF) – der **Auslösestrom**: Das Gerät erhöht den Strom, bis der RCD auslöst. Er muss zwischen **50 % und 100 % von IΔN** liegen, also bei euch zwischen **5 und 10 mA**.
+          title: 'Messen und bewerten',
+          body: `**Stellung IΔN:**
+- **ON/START** misst die **Berührungsspannung UIΔN**, ohne dass der RCD auslöst.
+- Die **IΔN-Taste** startet die Auslöseprüfung: Das Gerät zeigt die **Auslösezeit tA**.
 
-Nach jeder Auslösung musst du den RCD **wieder einschalten**.
+**Stellung IF:** **ON/START** lässt den Prüfstrom ansteigen, bis der RCD auslöst. Das Gerät zeigt den **Auslösestrom**.
 
-> Merke: Die **Prüftaste „T“** am RCD gehört zur **Erprobung**. Sie zeigt nur, dass die Mechanik auslöst, und ersetzt die Messung nicht.`,
-        },
-        {
-          type: 'text',
-          title: 'Und die Schleifenimpedanz (ZL-PE)?',
-          body: `Mit **ZL-PE** prüft man, ob bei einem Körperschluss die **Sicherung** schnell genug auslöst (Abschaltbedingung): Zs ≤ U0 / Ia.
+| Messung | Vorgabe im Protokoll |
+|---|---|
+| Berührungsspannung | < 50 V AC |
+| Auslösezeit | **≤ 200 ms** |
+| Auslösestrom | **5–10 mA** (50–100 % von IΔN) |
 
-In euren Unterlagen (Teil 1) steht dazu: Ist zusätzlich zu den Überstromschutzeinrichtungen ein **RCD** in der Anlage, ist die Überprüfung des Schutzes durch automatisches Abschalten **nicht zwingend erforderlich**. Die Durchgängigkeit und Niederohmigkeit des Schutzleiters schon.
-
-Hinter einem 10-mA-RCD würde der Messstrom L–PE den RCD außerdem sofort auslösen.`,
+> Achtung: Das Gerät zeigt als Grenze **< 300 ms**, euer Protokoll verlangt **≤ 200 ms**. Bewerte immer nach dem **Protokoll**. 245 ms wären am Gerät „ok“, im Protokoll aber **nein**.`,
         },
         {
           type: 'quiz',
-          question: 'Am Prüfgerät ist noch IΔN = 30 mA eingestellt. Was ist das Problem?',
-          options: ['Kein Problem, 30 mA ist Standard', 'Der 10-mA-RCD wird mit dem dreifachen Strom geprüft – die Messung passt nicht zum Gerät', 'Der RCD kann dabei kaputtgehen', 'Die Berührungsspannung wird zu klein angezeigt'],
+          question: 'Am Gerät ist noch IΔN = 30 mA eingestellt. Was ist das Problem?',
+          options: ['Kein Problem', 'Der 10-mA-RCD wird mit dem dreifachen Strom geprüft – die Auslösezeit bei IΔN ist so nicht nachgewiesen', 'Der RCD geht kaputt', 'Die Berührungsspannung wird zu klein'],
           correct: 1,
-          explain: 'Geprüft wird immer mit dem Bemessungsfehlerstrom des eingebauten RCD. Mit 30 mA löst ein 10-mA-RCD natürlich aus, die Auslösezeit bei IΔN hast du damit aber nicht nachgewiesen.',
+          explain: 'Geprüft wird mit dem Nennfehlerstrom des eingebauten RCD: 10 mA.',
         },
         {
           type: 'quiz',
-          question: 'Gemessen: UIΔN = 0,3 V, tA = 22 ms. Bewertung?',
-          options: ['i. O.', 'n. i. O. – tA zu kurz', 'n. i. O. – UIΔN zu klein'],
+          question: 'Auslösestrom gemessen: 7,4 mA. Bewertung?',
+          options: ['ja', 'nein – zu klein', 'nein – zu groß'],
           correct: 0,
-          explain: 'UIΔN ≤ 50 V und tA ≤ 300 ms – beides erfüllt. „Zu schnell“ gibt es nicht.',
+          explain: 'Zwischen 5 und 10 mA (50–100 % von 10 mA) – in Ordnung.',
         },
       ],
     },
     {
-      id: 'l-vde-drehfeld',
-      title: 'Drehfeld, Erprobung, Protokoll',
-      goal: 'Rechtsdrehfeld und alles sauber dokumentieren',
+      id: 'l-vde-zln',
+      title: 'Überstromschutz (ZL-N)',
+      goal: 'Kurzschlussstrom IK und Abschaltbedingung',
       minutes: 6,
       cards: [
         {
           type: 'text',
-          title: 'Drehfeld an -XD13',
-          body: `Der Motor -MA10 hängt an der CEE-Steckdose **-XD13**. An einer Drehstromsteckdose muss ein **Rechtsdrehfeld** (L1 → L2 → L3) anliegen.
+          title: 'Löst die Sicherung schnell genug aus?',
+          body: `Bei einem Kurzschluss muss die Sicherung **-FC1 (B 10 A)** sofort auslösen. Dafür muss genug Strom fließen.
 
-Messen: Anlage einschalten, Drehschalter auf **U**, **Drehstrom-Adapter** an -XD13, START. Das Gerät zeigt die Spannungen (ca. 400 V zwischen den Außenleitern) und die Drehrichtung.
+Euer Protokoll misst die **Netzinnenimpedanz ZL-N** (L1–N) an der Steckdose und berechnet daraus den Kurzschlussstrom:
 
-> Achtung: Bei einem **Linksdrehfeld** läuft der Motor falsch herum. Bei eurer Achse würde **QA5 nach rechts statt nach links** fahren, und die Endlagenabschaltung über BG11/BG13 würde in der falschen Richtung greifen. Der Schlitten fährt dann in den Anschlag!`,
+**IK = U / ZI**
+
+**Abschaltbedingung:** Ein B-Automat löst ab **5 × IN** sofort aus. Mit 30 % Sicherheitszuschlag steht im Protokoll:
+
+**130 % × 5 × 10 A = 65 A** → IK muss mindestens 65 A sein.
+
+> Merke: Warum nicht ZL-PE? Der Messstrom L→PE fließt über den Fehlerstrom-Schutzschalter, und euer 10-mA-RCD würde sofort auslösen. ZL-N misst L–N und lässt den RCD in Ruhe.`,
         },
         {
           type: 'text',
-          title: 'Erprobung',
-          body: `Zum Schluss erprobst du die Funktionen:
+          title: 'Am Gerät',
+          body: `1. Drehschalter auf **ZL-N**, Prüfstecker in -XD11.
+2. Softkey mit der Sicherung: **10 A, Typ B** einstellen (Querschnitt 1,5 mm²).
+3. **ON/START**. Das Gerät zeigt **ZL-N** in Ω und **IK** in A.
 
-- **Funktion der Anlage** nach Schaltplan, z. B. Einricht- und Automatikbetrieb, Leuchtmelder
-- **RCD-Prüftaste** drücken: Der RCD muss auslösen. Danach wieder einschalten.
-- **NOT-AUS**: Die Anlage muss stoppen, und erst nach Quittieren (SJ2) darf es weitergehen.`,
-        },
-        {
-          type: 'text',
-          title: 'Das Protokoll',
-          body: `Ins Protokoll gehören:
-
-- **Anlagendaten**, Prüfer, Datum, Art der Prüfung (Neuanlage, Änderung …)
-- **Besichtigung**: jeder Punkt OK / nicht OK
-- **Messwerte** mit Bewertung: Schutzleiter (berechnet und gemessen), Isolation L1/L2/L3/N gegen PE, RCD (UIΔN, tA, ggf. IF), Drehfeld
-- **Erprobung**
-- **Verwendete Messgeräte** (Fabrikat und Typ, z. B. „Gossen Metrawatt PROFITEST …“)
-- **Ergebnis**: mängelfrei oder Mängel (welche?), Unterschriften
-
-> Prüfung: Das Protokoll gehört in deinen Schnellhefter. Trag Messwerte immer **sofort** ein. Nachträglich „aus dem Kopf“ geht schief.`,
+Das Gerät zeigt bei der Einstellung **„IK: 2/3 Z“** die Grenze **IK > 75 A** an (5 × 10 A × 1,5). Das ist strenger als die 65 A im Protokoll. Eingetragen wird nach dem Protokoll.`,
         },
         {
           type: 'quiz',
-          question: 'Das Gerät zeigt an -XD13 „Linksdrehfeld“. Was tust du?',
-          options: ['Im Protokoll i. O. eintragen, Motor läuft ja', 'Mangel: zwei Außenleiter tauschen (spannungsfrei!), danach erneut messen', 'Den RCD tauschen', 'Die Isolationsmessung wiederholen'],
+          question: 'ZI = 0,55 Ω, U = 230 V. Wie groß ist IK – und ist die Abschaltbedingung erfüllt?',
+          options: ['42 A – nein', '126 A – ja', '418 A – ja', '4,2 A – nein'],
+          correct: 2,
+          explain: 'IK = 230 V / 0,55 Ω ≈ 418 A. Das ist weit über 65 A → ja.',
+        },
+      ],
+    },
+    {
+      id: 'l-vde-abschluss',
+      title: 'Funktionskontrolle und Abschluss',
+      goal: 'Rückbau, Funktion, Protokoll, Übergabe',
+      minutes: 5,
+      cards: [
+        {
+          type: 'text',
+          title: 'Zum Schluss',
+          body: `1. Messzubehör entfernen, **Motorstecker wieder in -XD13**.
+2. Alles betriebsbereit: Netzteil angeschlossen, Trennklemme geschlossen, keine Brücke, alle LS-Schalter und der RCD ein.
+3. **Erprobung von Hand** (Pneumatik: Dichtheit bei 3 bar, Betriebsdruck 5 bar, Handhilfsbetätigung, Drosseln …).
+4. **Funktionskontrolle**: NOT-AUS, Tippbetrieb, Automatikbetrieb, Signal- und Meldeleuchten.
+5. Protokoll: Prüfgerät eintragen und ankreuzen: **„Diese Anlage entspricht den anerkannten Regeln der Elektrotechnik und ist mängelfrei“** – ja oder nein. Unterschreiben.
+
+> Prüfung: Zur Übergabe gehören die Sicherheitsunterweisung, die Einweisung in die Anlage und die aktuellen Unterlagen: Protokolle, Stromlaufplan, GRAFCET, Operandenliste, Pneumatikplan.`,
+        },
+        {
+          type: 'quiz',
+          question: 'Bei der Besichtigung steht -FC7 auf 0,40 A, der Motor hat 0,16 A Bemessungsstrom. Was tust du?',
+          options: ['Nichts – höher ist sicherer', 'Auf 0,16 A einstellen (bzw. als Mangel notieren)', '-FC7 überbrücken', 'Den RCD tauschen'],
           correct: 1,
-          explain: 'Ein Linksdrehfeld ist ein Mangel. Spannungsfrei zwei Außenleiter tauschen und das Drehfeld erneut prüfen.',
+          explain: 'Der Motorschutz wird auf den Bemessungsstrom des Motors eingestellt – sonst schützt er die Wicklung nicht. Das steht auch als Punkt 16 in eurer Besichtigung.',
         },
       ],
     },

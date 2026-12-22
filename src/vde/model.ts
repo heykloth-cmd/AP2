@@ -1,78 +1,261 @@
 /**
- * Simulation einer Erstprüfung nach DIN VDE 0100-600 am Schaltschrank des Achsenmodells.
- * Aufbau nach den Bereitstellungsunterlagen AP2 Winter 2026/27 (Schaltplan Blatt 1):
- * Einspeisung 3/N/PE 400 V über CEE-Stecker -XD0, Hauptschalter -QB1,
- * Steckdose -XD11 über -FC1 (B10) und -FB1 (RCD 10 mA Typ A), Netzteil -TB1 über -FC3 (B6),
- * 24-V-PELV mit Trennklemme -X_PELV, CEE-Steckdose -XD13 für den Motor.
- * Messwerte sind Beispielwerte – keine Werte eurer echten Anlage.
+ * Inbetriebnahmeprüfung nach DIN VDE 0100-600 – Simulation.
+ *
+ * Grundlage:
+ * - das betriebliche Inbetriebnahme-/Messprotokoll (Messpunkte, Grenzwerte, Reihenfolge),
+ * - der Schaltplan der AP2 (Winter 2026/27): Einspeisung -XD0, Hauptschalter -QB1, Klemmen -XD2,
+ *   Steckdose -XD11 hinter -FC1 (B10) und -FB1 (RCD 10 mA Typ A), Netzteil -TB1 hinter -FC3,
+ *   24-V-PELV (-X1) mit PELV-Trennklemme, CEE-Steckdose -XD13 hinter -QA2/-QA3 und dem Wendeschütz -QA5/-QA6,
+ * - das Prüfgerät Gossen Metrawatt PROFITEST MXTRA (Drehschalter, Tasten, Anzeigen nach Fotos).
+ *
+ * Alle Messwerte sind Übungswerte.
  */
 
-export type Mode = 'AUS' | 'U' | 'IΔN' | 'IF' | 'ZL-PE' | 'ZL-N' | 'RE' | 'RLO' | 'RISO';
+// =====================================================================
+// Prüfgerät
+// =====================================================================
 
-export const MODES: { id: Mode; title: string; short: string }[] = [
-  { id: 'AUS', title: 'Aus', short: 'Gerät aus' },
-  { id: 'U', title: 'Spannung / Drehfeld', short: 'Spannungen, Frequenz, Drehrichtung' },
-  { id: 'IΔN', title: 'RCD-Prüfung mit IΔN', short: 'Berührungsspannung UIΔN und Auslösezeit tA' },
-  { id: 'IF', title: 'RCD-Auslösestrom', short: 'ansteigender Prüfstrom bis zur Auslösung (IF)' },
-  { id: 'ZL-PE', title: 'Schleifenimpedanz L–PE', short: 'Abschaltbedingung über Überstromschutz' },
-  { id: 'ZL-N', title: 'Netzinnenimpedanz L–N', short: 'Impedanz zwischen Außen- und Neutralleiter' },
-  { id: 'RE', title: 'Erdungswiderstand', short: 'Erder (Hausanschluss, TT-System)' },
-  { id: 'RLO', title: 'Niederohm (Schutzleiter)', short: 'Durchgängigkeit des Schutzleiters, ≥ 200 mA' },
-  { id: 'RISO', title: 'Isolationswiderstand', short: 'Gleichspannung 50…1000 V, Ergebnis in MΩ' },
+export type DialPos = 'AUTO' | 'SETUP' | 'IΔN' | 'IF' | 'ZL-PE' | 'ZL-N' | 'RE' | 'RLO' | 'RISO' | 'EXTRA' | 'SENSOR' | 'U';
+
+/** Stellungen des Drehschalters. `seen` = auf den Fotos des echten Geräts zu sehen. */
+export const DIAL: { id: DialPos; label: string; title: string; seen: boolean }[] = [
+  { id: 'AUTO', label: 'AUTO', title: 'Prüfsequenzen', seen: true },
+  { id: 'SETUP', label: 'SETUP', title: 'Geräteeinstellungen', seen: true },
+  { id: 'IΔN', label: 'IΔN', title: 'RCD: Berührungsspannung UIΔN und Auslösezeit tA', seen: true },
+  { id: 'IF', label: 'IF ◿', title: 'RCD: Auslösestrom (ansteigender Prüfstrom)', seen: true },
+  { id: 'ZL-PE', label: 'ZL-PE', title: 'Schleifenimpedanz L–PE', seen: true },
+  { id: 'ZL-N', label: 'ZL-N', title: 'Netzinnenimpedanz L–N, Kurzschlussstrom IK', seen: true },
+  { id: 'RE', label: 'RE', title: 'Erdungswiderstand', seen: true },
+  { id: 'RLO', label: 'RLO', title: 'Niederohm: Durchgängigkeit des Schutzleiters', seen: false },
+  { id: 'RISO', label: 'RISO', title: 'Isolationswiderstand', seen: false },
+  { id: 'EXTRA', label: 'EXTRA', title: 'Sonderfunktionen', seen: false },
+  { id: 'SENSOR', label: 'SENSOR', title: 'Zangen-/Sensormessungen', seen: false },
+  { id: 'U', label: 'U', title: 'Spannung, Frequenz, Drehfeld', seen: false },
 ];
 
-/** Leiterwiderstandsbeläge R' bei 30 °C in mΩ/m (Tabelle aus den Unterlagen, VDE 0100-600 NA.4) */
-export const R_PER_M: Record<string, number> = { '1,5': 12.5755, '2,5': 7.5661, '4': 4.7392, '6': 3.1491, '10': 1.8811 };
-export const R_CLAMP = 15; // mΩ je Klemmstelle (Vorgabe in den Unterlagen)
+export interface Device {
+  on: boolean;
+  pos: DialPos;
+  // RCD
+  rcdIn: number;
+  rcdType: 'AC' | 'A' | 'F' | 'B';
+  factor: 0.5 | 1 | 2 | 5;
+  form: '~' | '⏜' | '=';
+  ul: 25 | 50;
+  netz: 'TN' | 'TT';
+  /** UIΔN gemessen, wartet auf die IΔN-Taste */
+  armed: boolean;
+  // Überstromschutz
+  fuseChar: 'B' | 'C';
+  fuseIn: number;
+  section: string;
+  zLimit: '2/3 Z' | 'Z';
+  // Spannung
+  uMode: 'UL-N-PE' | 'U3~';
+  // Niederohm
+  pol: '±' | '+' | '−';
+  /** gespeicherter Widerstand der Messleitungen (ROFFSET) in Ω */
+  offset: number | null;
+  rloLimit: number;
+  // Isolation
+  isoU: 50 | 100 | 250 | 500 | 1000;
+  isoLimit: number;
+}
 
-export interface PePoint {
-  id: string;
+// =====================================================================
+// Anlage und Messpunkte
+// =====================================================================
+
+export type PointId =
+  | 'AST'
+  | 'XD0'
+  | 'XD2:1'
+  | 'XD2:3'
+  | 'XD2:4'
+  | 'XD2:5'
+  | 'XD2:7'
+  | 'XD3'
+  | 'XDPE'
+  | 'XD10'
+  | 'XD12'
+  | 'XD13'
+  | 'XDPELV'
+  | 'TB1'
+  | 'TABLEAU'
+  | 'PLATTE'
+  | 'TISCH'
+  | 'TUER'
+  | 'XD11'
+  | 'X1:1'
+  | 'X1:6'
+  | 'XPE:1'
+  | 'KURZ';
+
+type Node = 'PE' | 'L1' | 'L2' | 'L3' | 'N' | 'L+' | 'L-' | 'KURZ';
+
+export interface PointDef {
+  id: PointId;
   label: string;
-  length: number; // m
-  section: keyof typeof R_PER_M;
+  short: string;
+  group: string;
+  node: Node;
+}
+
+export const POINTS: PointDef[] = [
+  { id: 'AST', label: 'Anschlussstecker (AST), PE-Kontakt', short: 'AST', group: 'Zuleitung', node: 'PE' },
+  { id: 'XD2:1', label: '-XD2:1 (L1)', short: '-XD2:1', group: 'Klemmleiste -XD2 (Einspeisung)', node: 'L1' },
+  { id: 'XD2:3', label: '-XD2:3 (L2)', short: '-XD2:3', group: 'Klemmleiste -XD2 (Einspeisung)', node: 'L2' },
+  { id: 'XD2:4', label: '-XD2:4 (L3)', short: '-XD2:4', group: 'Klemmleiste -XD2 (Einspeisung)', node: 'L3' },
+  { id: 'XD2:5', label: '-XD2:5 (N)', short: '-XD2:5', group: 'Klemmleiste -XD2 (Einspeisung)', node: 'N' },
+  { id: 'XD2:7', label: '-XD2:7 (PE)', short: '-XD2:7', group: 'Klemmleiste -XD2 (Einspeisung)', node: 'PE' },
+  { id: 'X1:1', label: '-X1:1 (L+ 24 V)', short: '-X1:1', group: '24-V-Ebene (PELV)', node: 'L+' },
+  { id: 'X1:6', label: '-X1:6 (L− 0 V)', short: '-X1:6', group: '24-V-Ebene (PELV)', node: 'L-' },
+  { id: 'XPE:1', label: '-XPE:1 (PE)', short: '-XPE:1', group: '24-V-Ebene (PELV)', node: 'PE' },
+  { id: 'XD0', label: '-XD0:PE (CEE-Gerätestecker)', short: '-XD0:PE', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'XD3', label: '-XD3:PE (Motorabgang)', short: '-XD3:PE', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'XDPE', label: '-XDPE (PE-Schiene)', short: '-XDPE', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'XDPELV', label: '-XDPELV', short: '-XDPELV', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'TB1', label: '-TB1:PE (Netzteil)', short: '-TB1:PE', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'PLATTE', label: 'Montageplatte', short: 'Montageplatte', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'TUER', label: 'Tür', short: 'Tür', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'XD11', label: 'Steckdose -XD11 (PE)', short: 'Steckdose', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'XD13', label: '-XD13:PE (CEE-Steckdose Motor)', short: '-XD13:PE', group: 'Schutzleiter im Schaltschrank', node: 'PE' },
+  { id: 'XD10', label: '-XD10:PE (Steckverbinder Mechanik)', short: '-XD10:PE', group: 'Steckverbinder und Anlage', node: 'PE' },
+  { id: 'XD12', label: '-XD12:PE (Steckverbinder Tableau)', short: '-XD12:PE', group: 'Steckverbinder und Anlage', node: 'PE' },
+  { id: 'TABLEAU', label: 'Bedientableau', short: 'Bedientableau', group: 'Steckverbinder und Anlage', node: 'PE' },
+  { id: 'TISCH', label: 'Tisch (Achsenmodell)', short: 'Tisch', group: 'Steckverbinder und Anlage', node: 'PE' },
+];
+
+export const pointDef = (id: PointId | null) => (id ? POINTS.find((p) => p.id === id) : undefined);
+export const pointShort = (id: PointId | null) => (id === 'KURZ' ? 'kurzgeschl.' : pointDef(id)?.short ?? '—');
+
+export interface Plant {
+  /** Anschlussstecker (AST) steckt in der Versorgung */
+  plugged: boolean;
+  secured: boolean;
+  qb1: boolean;
+  fc1: boolean;
+  fb1: boolean;
+  fc3: boolean;
+  fc4: boolean;
+  /** -QA2/-QA3 angezogen (unter Spannung: NOT-AUS quittiert; spannungsfrei: von Hand geschlossen) */
+  qa23: boolean;
+  qa5: boolean;
+  qa6: boolean;
+  /** Netzteil -TB1 angeschlossen */
+  psuConnected: boolean;
+  pelvOpen: boolean;
+  bridge24: boolean;
+  motorPlugged: boolean;
+  /** Einstellung Motorschutzschalter -FC7 in A */
+  fc7: number;
+  /** Prüfstecker (Schuko) in der Steckdose -XD11 */
+  plugTester: boolean;
+  /** 3-polige Messspitzen in der CEE-Steckdose -XD13 */
+  adapter: boolean;
+  tipA: PointId | null;
+  tipB: PointId | null;
+}
+
+// =====================================================================
+// Protokollzeilen (wie im betrieblichen Protokoll)
+// =====================================================================
+
+export interface RloRow {
+  nr: number;
+  point: PointId;
+  text: string;
+  length: string;
   clamps: number;
-  clampText: string;
+  limit: number;
 }
 
-/** Strecken vom PE-Kontakt des CEE-Steckers – Längen/Klemmstellen sind Übungswerte */
-export const PE_POINTS: PePoint[] = [
-  { id: 'schrank', label: 'Schaltschrank (Gehäuse)', length: 0.9, section: '1,5', clamps: 4, clampText: 'CEE-Stecker, 2× -XD2:7, PE-Bolzen Gehäuse' },
-  { id: 'platte', label: 'Montageplatte Schaltschrank', length: 1.0, section: '1,5', clamps: 4, clampText: 'CEE-Stecker, 2× -XD2:7, -XDPE:1' },
-  { id: 'tuer', label: 'Schaltschranktür', length: 1.4, section: '1,5', clamps: 6, clampText: 'CEE-Stecker, 2× -XD2:7, 2× -XDPE:3, Türbolzen' },
-  { id: 'xd13', label: 'Stecker -XD13', length: 1.1, section: '1,5', clamps: 6, clampText: 'CEE-Stecker, 2× -XD2:7, 2× -XD3:9, -XD13:PE' },
-  { id: 'netzteil', label: 'Netzteil -TB1', length: 1.3, section: '1,5', clamps: 6, clampText: 'CEE-Stecker, 2× -XD2:8, 2× PE_2, -TB1:PE' },
-  { id: 'pelv', label: '-XD1.7 PELV', length: 1.6, section: '1,5', clamps: 8, clampText: 'CEE-Stecker, 2× -XD2:7, 2× -XDPE:2, 2× -X_PELV, -XD1:7' },
-  { id: 'tableau', label: 'Bedientableau (wenn SK I)', length: 2.6, section: '1,5', clamps: 8, clampText: 'CEE-Stecker, 2× -XD2:7, 2× -XDPE, 2× -XD12, Tableau' },
-  { id: 'mech', label: 'Mechanische Baugruppe', length: 2.8, section: '1,5', clamps: 8, clampText: 'CEE-Stecker, 2× -XD2:7, 2× -XDPE:3, 2× -XD10, Gestell' },
+/** Niederohmmessung: Messpunkt 1 ist immer der Anschlussstecker (AST) */
+export const RLO_ROWS: RloRow[] = [
+  { nr: 1, point: 'XD0', text: '-XD0:PE', length: '1,8 m / 2,5 mm²', clamps: 5, limit: 0.05 },
+  { nr: 2, point: 'XD2:7', text: '-XD2:PE', length: '2,2 m / 2,5 mm²', clamps: 7, limit: 0.07 },
+  { nr: 3, point: 'XD3', text: '-XD3:PE', length: '2,4 m / 2,5 mm²', clamps: 9, limit: 0.08 },
+  { nr: 4, point: 'XDPE', text: '-XDPE', length: '3,4 m / 2,5 mm²', clamps: 9, limit: 0.09 },
+  { nr: 5, point: 'XD10', text: '-XD10:PE', length: '3,2 m / 2,5 mm²', clamps: 11, limit: 0.1 },
+  { nr: 6, point: 'XD12', text: '-XD12:PE', length: '3,3 m / 2,5 mm²', clamps: 11, limit: 0.1 },
+  { nr: 7, point: 'XD13', text: '-XD13:PE', length: '2,8 m / 2,5 mm²', clamps: 11, limit: 0.1 },
+  { nr: 8, point: 'XDPELV', text: '-XDPELV', length: '3,2 m / 2,5 mm²', clamps: 9, limit: 0.09 },
+  { nr: 9, point: 'TB1', text: '-TB1:PE', length: '3,3 m / 2,5 mm²', clamps: 9, limit: 0.09 },
+  { nr: 10, point: 'TABLEAU', text: 'Bedientableau', length: '4,8 m / 2,5 mm²', clamps: 14, limit: 0.14 },
+  { nr: 11, point: 'PLATTE', text: 'Montageplatte', length: '2,2 m / 2,5 mm²', clamps: 8, limit: 0.07 },
+  { nr: 12, point: 'TISCH', text: 'Tisch', length: '3,4 m, 2,5 mm² + 2,1 m, 6 mm²', clamps: 12, limit: 0.1 },
+  { nr: 13, point: 'TUER', text: 'Tür', length: '3,3 m / 2,5 mm²', clamps: 9, limit: 0.09 },
+  { nr: 14, point: 'XD11', text: 'Steckdose', length: '2,6 m / 2,5 mm²', clamps: 9, limit: 0.08 },
 ];
 
-export function calcPe(p: PePoint): number {
-  return p.length * R_PER_M[p.section]! + p.clamps * R_CLAMP;
+/** Formel aus dem Protokoll: R = (Klemmstellen · 1 m + Leitungslänge) / (γ · A), γ(Cu) = 56 m/(Ω·mm²) */
+export const GAMMA_CU = 56;
+export function rloCalc(lengthM: number, clamps: number, areaMm2: number): number {
+  return (clamps * 1 + lengthM) / (GAMMA_CU * areaMm2);
 }
 
-export type IsoTarget = 'L1' | 'L2' | 'L3' | 'N' | 'PELV';
-export const ISO_TARGETS: { id: IsoTarget; label: string }[] = [
-  { id: 'L1', label: 'L1 – PE' },
-  { id: 'L2', label: 'L2 – PE' },
-  { id: 'L3', label: 'L3 – PE' },
-  { id: 'N', label: 'N – PE' },
-  { id: 'PELV', label: '24 V PELV (L+ und M gebrückt) – PE' },
+export interface PairRow {
+  nr: number;
+  a: PointId;
+  b: PointId;
+  text: string;
+}
+
+export const ISO_ROWS: (PairRow & { limit: number; u: 250 | 500; group: string })[] = [
+  { nr: 1, a: 'XD2:1', b: 'XD2:7', text: '-XD2:1 (L1) – -XD2:7 (PE)', limit: 1, u: 500, group: 'Aktive Leiter gegen PE' },
+  { nr: 2, a: 'XD2:3', b: 'XD2:7', text: '-XD2:3 (L2) – -XD2:7 (PE)', limit: 1, u: 500, group: 'Aktive Leiter gegen PE' },
+  { nr: 3, a: 'XD2:4', b: 'XD2:7', text: '-XD2:4 (L3) – -XD2:7 (PE)', limit: 1, u: 500, group: 'Aktive Leiter gegen PE' },
+  { nr: 4, a: 'XD2:5', b: 'XD2:7', text: '-XD2:5 (N) – -XD2:7 (PE)', limit: 1, u: 500, group: 'Aktive Leiter gegen PE' },
+  { nr: 5, a: 'XD2:1', b: 'XD2:3', text: 'L1 – L2', limit: 1, u: 500, group: 'Zwischen aktiven Leitern' },
+  { nr: 6, a: 'XD2:1', b: 'XD2:4', text: 'L1 – L3', limit: 1, u: 500, group: 'Zwischen aktiven Leitern' },
+  { nr: 7, a: 'XD2:3', b: 'XD2:4', text: 'L2 – L3', limit: 1, u: 500, group: 'Zwischen aktiven Leitern' },
+  { nr: 8, a: 'XD2:1', b: 'XD2:5', text: 'L1 – N', limit: 1, u: 500, group: 'Zwischen aktiven Leitern' },
+  { nr: 9, a: 'XD2:3', b: 'XD2:5', text: 'L2 – N', limit: 1, u: 500, group: 'Zwischen aktiven Leitern' },
+  { nr: 10, a: 'XD2:4', b: 'XD2:5', text: 'L3 – N', limit: 1, u: 500, group: 'Zwischen aktiven Leitern' },
+  { nr: 11, a: 'X1:1', b: 'XPE:1', text: '-X1:1 (L+) – -XPE:1', limit: 0.5, u: 250, group: 'PELV-Stromkreis (250 V DC)' },
+  { nr: 12, a: 'X1:6', b: 'XPE:1', text: '-X1:6 (L−) – -XPE:1', limit: 0.5, u: 250, group: 'PELV-Stromkreis (250 V DC)' },
 ];
 
-export type Socket = 'XD2' | 'XD11' | 'XD13';
-export const SOCKETS: { id: Socket; label: string; hint: string }[] = [
-  { id: 'XD2', label: 'Einspeiseklemmen -XD2', hint: 'direkt hinter dem CEE-Stecker – hier Spannungsfreiheit feststellen' },
-  { id: 'XD11', label: 'Steckdose -XD11 (Schuko)', hint: 'Prüfstecker mit Schuko-Einsatz, hinter -FC1 B10 und -FB1 RCD 10 mA' },
-  { id: 'XD13', label: 'CEE-Steckdose -XD13 (Motor)', hint: 'mit Drehstrom-/CEE-Adapter' },
+export const U_ROWS: (PairRow & { soll: string; nominal: number; dc?: boolean })[] = [
+  { nr: 1, a: 'XD2:1', b: 'XD2:3', text: 'L1 – L2', soll: '400 V AC', nominal: 400 },
+  { nr: 2, a: 'XD2:1', b: 'XD2:4', text: 'L1 – L3', soll: '400 V AC', nominal: 400 },
+  { nr: 3, a: 'XD2:3', b: 'XD2:4', text: 'L2 – L3', soll: '400 V AC', nominal: 400 },
+  { nr: 4, a: 'XD2:1', b: 'XD2:5', text: 'L1 – N', soll: '230 V AC', nominal: 230 },
+  { nr: 5, a: 'XD2:3', b: 'XD2:5', text: 'L2 – N', soll: '230 V AC', nominal: 230 },
+  { nr: 6, a: 'XD2:4', b: 'XD2:5', text: 'L3 – N', soll: '230 V AC', nominal: 230 },
+  { nr: 7, a: 'XD2:5', b: 'XD2:7', text: 'N – PE', soll: '0 V AC', nominal: 0 },
+  { nr: 8, a: 'X1:1', b: 'X1:6', text: '-X1:1 (L+) – -X1:6 (L−)', soll: '24 V DC', nominal: 24, dc: true },
+  { nr: 9, a: 'X1:1', b: 'XPE:1', text: '-X1:1 (L+) – -XPE:1', soll: '24 V DC', nominal: 24, dc: true },
 ];
 
-export type Fault =
-  | { kind: 'none' }
-  | { kind: 'pe-open'; point: string }
-  | { kind: 'pe-high'; point: string; extra: number }
-  | { kind: 'iso'; target: IsoTarget; mohm: number }
-  | { kind: 'drehfeld' }
-  | { kind: 'rcd-dead' };
+const samePair = (r: { a: PointId; b: PointId }, a: PointId | null, b: PointId | null) => (r.a === a && r.b === b) || (r.a === b && r.b === a);
+
+export const SICHT_ITEMS = [
+  'Fachgerechte Auswahl von Schutzmaßnahmen gegen elektrischen Schlag (RCD, PELV, Umhausung, Isolierung …)',
+  'Schaltpläne vollständig und vorhanden',
+  'Vorhandensein von Warnhinweisen und anderen Informationen',
+  'Vollständige Kennzeichnung der Bauteile und Klemmleisten',
+  'Betriebsmittel fachgerecht montiert',
+  'Leitungen fachgerecht verlegt',
+  'Schutzleiter fachgerecht angeschlossen',
+  'Verdrahtung nach Schaltplan',
+  'Keine Beschädigung der Leitungen',
+  'Fachgerechte Auswahl der Leiterquerschnitte',
+  'Fachgerechte Auswahl der Leiterfarben',
+  'Fachgerechte Auswahl der Sensoren',
+  'Fachgerechte Auswahl der Betriebsmittel',
+  'Keine Beschädigung der Betriebsmittel',
+  'Keine Beschädigung an der Zuleitung',
+  'Korrekte Einstellung des Motorschutzschalters (IN = 0,16 A, siehe Motor)',
+];
+
+export const FK_ITEMS = ['Funktion Not-Aus', 'Funktion Tippbetrieb lt. Funktionsbeschreibung', 'Funktion Automatikbetrieb lt. Funktionsbeschreibung', 'Signal- und Meldeleuchten werden korrekt angesteuert'];
+
+// =====================================================================
+// Szenarien
+// =====================================================================
+
+export type Fault = 'none' | 'pe-tuer' | 'pe-xd10' | 'iso-l2' | 'drehfeld' | 'rcd-slow' | 'fc7';
 
 export interface Scenario {
   id: string;
@@ -80,402 +263,871 @@ export interface Scenario {
   short: string;
   guided: boolean;
   fault: Fault;
-  /** Text für die Auflösung */
   solution: string;
   xp: number;
 }
 
 export const SCENARIOS: Scenario[] = [
-  {
-    id: 'vde-gefuehrt',
-    title: 'Geführte Erstprüfung',
-    short: 'Schritt für Schritt mit Anleitung – Anlage ist in Ordnung',
-    guided: true,
-    fault: { kind: 'none' },
-    solution: 'Die Anlage war mängelfrei.',
-    xp: 60,
-  },
-  {
-    id: 'vde-tuer',
-    title: 'Fehlersuche 1',
-    short: 'Selbstständig prüfen – irgendwo steckt ein Fehler',
-    guided: false,
-    fault: { kind: 'pe-open', point: 'tuer' },
-    solution: 'Der Schutzleiter der Schaltschranktür war nicht angeschlossen (Unterbrechung). Gefährlich: Bei einem Fehler an einem Bauteil in der Tür läge die Tür unter Spannung.',
-    xp: 80,
-  },
-  {
-    id: 'vde-iso',
-    title: 'Fehlersuche 2',
-    short: 'Selbstständig prüfen – irgendwo steckt ein Fehler',
-    guided: false,
-    fault: { kind: 'iso', target: 'N', mohm: 0.38 },
-    solution: 'Isolationsfehler zwischen N und PE (0,38 MΩ < 1 MΩ), z. B. eine gequetschte Ader oder Feuchtigkeit. Die Anlage darf so nicht in Betrieb gehen.',
-    xp: 80,
-  },
-  {
-    id: 'vde-drehfeld',
-    title: 'Fehlersuche 3',
-    short: 'Selbstständig prüfen – irgendwo steckt ein Fehler',
-    guided: false,
-    fault: { kind: 'drehfeld' },
-    solution: 'An der CEE-Steckdose -XD13 lag ein Linksdrehfeld an (zwei Außenleiter vertauscht). Der Motor würde falsch herum laufen: Links- und Rechtsfahrt wären vertauscht, die Endlagen würden in der falschen Richtung überwacht.',
-    xp: 80,
-  },
-  {
-    id: 'vde-rcd',
-    title: 'Fehlersuche 4',
-    short: 'Selbstständig prüfen – irgendwo steckt ein Fehler',
-    guided: false,
-    fault: { kind: 'rcd-dead' },
-    solution: 'Der RCD -FB1 hat beim Prüfen mit IΔN nicht ausgelöst – er ist defekt (oder falsch angeschlossen) und muss getauscht werden.',
-    xp: 80,
-  },
-  {
-    id: 'vde-klemme',
-    title: 'Fehlersuche 5',
-    short: 'Selbstständig prüfen – irgendwo steckt ein Fehler',
-    guided: false,
-    fault: { kind: 'pe-high', point: 'mech', extra: 1.85 },
-    solution: 'Der Schutzleiter zur mechanischen Baugruppe hatte einen viel zu hohen Widerstand (lose/oxidierte Klemmstelle an -XD10). Gemessen deutlich über dem berechneten Wert → nicht in Ordnung.',
-    xp: 80,
-  },
+  { id: 'vde-gefuehrt', title: 'Geführte Inbetriebnahme', short: 'Schritt für Schritt nach eurem Protokoll – die Anlage ist in Ordnung', guided: true, fault: 'none', solution: 'Die Anlage war mängelfrei.', xp: 80 },
+  { id: 'vde-f1', title: 'Fehlersuche 1', short: 'Prüfe selbstständig – irgendwo steckt ein Fehler', guided: false, fault: 'pe-tuer', solution: 'Der Schutzleiter der Schaltschranktür war nicht angeschlossen. Bei einem Fehler an einem Bauteil in der Tür (z. B. Leuchtmelder) läge die Tür unter Spannung.', xp: 90 },
+  { id: 'vde-f2', title: 'Fehlersuche 2', short: 'Prüfe selbstständig – irgendwo steckt ein Fehler', guided: false, fault: 'iso-l2', solution: 'Isolationsfehler zwischen L2 und PE (0,42 MΩ < 1 MΩ) – z. B. eine gequetschte Ader. Die Anlage darf so nicht in Betrieb gehen.', xp: 90 },
+  { id: 'vde-f3', title: 'Fehlersuche 3', short: 'Prüfe selbstständig – irgendwo steckt ein Fehler', guided: false, fault: 'drehfeld', solution: 'Mit -QA5 (Linksfahrt) lag an -XD13 ein Linksdrehfeld an: zwei Außenleiter der Einspeisung sind vertauscht. Der Schlitten würde falsch herum fahren, und die Endlagen würden in der falschen Richtung überwacht.', xp: 90 },
+  { id: 'vde-f4', title: 'Fehlersuche 4', short: 'Prüfe selbstständig – irgendwo steckt ein Fehler', guided: false, fault: 'rcd-slow', solution: 'Der RCD -FB1 hat erst nach ca. 245 ms ausgelöst. Das Prüfgerät zeigt mit seiner Grenze < 300 ms „in Ordnung“ – euer Protokoll fordert aber ≤ 200 ms. Also n. i. O.', xp: 90 },
+  { id: 'vde-f5', title: 'Fehlersuche 5', short: 'Prüfe selbstständig – irgendwo steckt ein Fehler', guided: false, fault: 'pe-xd10', solution: 'Die PE-Klemmstelle im Steckverbinder -XD10 war lose: -XD10:PE und der Tisch hatten einen viel zu hohen Schutzleiterwiderstand.', xp: 90 },
+  { id: 'vde-f6', title: 'Fehlersuche 6', short: 'Erst genau hinschauen, dann messen', guided: false, fault: 'fc7', solution: 'Der Motorschutzschalter -FC7 stand auf 0,40 A statt auf 0,16 A (Bemessungsstrom des Motors). Bei der Besichtigung zu finden – und richtig einzustellen.', xp: 90 },
 ];
 
-// ---------------- Zustände ----------------
+// =====================================================================
+// Sitzung und „wahre“ Werte
+// =====================================================================
 
-export interface PlantState {
-  /** CEE-Stecker -XD0 steckt in der Versorgung */
-  plugged: boolean;
-  /** Stecker gegen Wiedereinstecken gesichert (in Sichtweite / Abdeckung) */
-  secured: boolean;
-  qb1: boolean;
-  /** RCD -FB1 eingeschaltet */
-  rcd: boolean;
-  /** Netzteil -TB1 / SPS für die Isolationsmessung abgeklemmt (FC3 aus und Netzteil-Eingang getrennt) */
-  psuDisconnected: boolean;
-  /** Trennklemme -X_PELV geöffnet */
-  pelvOpen: boolean;
-}
-
-export interface TesterState {
-  mode: Mode;
-  /** Nullabgleich der Messleitungen für RLO durchgeführt */
-  offset: boolean;
-  isoVoltage: 50 | 100 | 250 | 500 | 1000;
-  rcdIn: 10 | 30 | 100 | 300 | 500;
-  rcdType: 'AC' | 'A' | 'B';
-  ul: 25 | 50;
-  pePoint: string;
-  isoTarget: IsoTarget;
-  socket: Socket;
-}
-
-export interface Display {
-  main: string;
-  unit?: string;
-  lines: string[];
-  level?: 'ok' | 'warn' | 'err';
+export interface Truth {
+  pe: Partial<Record<PointId, number>>;
+  iso: Record<number, number>;
+  ull: [number, number, number];
+  uln: [number, number, number];
+  unpe: number;
+  u24: number;
+  lead: number;
+  ub10: number;
+  ta: number;
+  iF: number;
+  zi: number;
 }
 
 export interface Measurement {
   n: number;
-  mode: Mode;
-  /** z. B. 'pe:tuer', 'iso:L1', 'rcd:XD11', 'u:XD13' */
-  target: string;
-  label: string;
+  kind: 'U' | 'U-STECKER' | 'U3' | 'RLO' | 'RISO' | 'UIDN' | 'IDN' | 'IF' | 'ZLN';
+  a?: PointId | null;
+  b?: PointId | null;
   value?: number;
   text: string;
-  extra?: Record<string, number | string | boolean>;
-  plant: PlantState;
-  tester: TesterState;
+  extra: Record<string, number | string | boolean | null>;
+  plant: Plant;
+  dev: Device;
+}
+
+export interface Row {
+  label: string;
+  limit?: string;
+  value: string;
+  unit: string;
+  bad?: boolean;
+}
+
+export interface Result {
+  pos: DialPos;
+  rows: Row[];
+  line?: string;
+  bottom?: string;
+  msg?: string;
+  level?: 'ok' | 'warn' | 'err';
+  leds: { mains: 'off' | 'green' | 'red'; ulrl: boolean; rcd: boolean };
+  m?: Measurement;
 }
 
 export interface Session {
   scenario: Scenario;
-  plant: PlantState;
-  tester: TesterState;
+  plant: Plant;
+  dev: Device;
+  truth: Truth;
   log: Measurement[];
-  /** Ereignisse wie Prüftaste, Funktionsprüfung */
   events: { n: number; kind: string }[];
   counter: number;
-  /** wahre Werte dieser Durchführung */
-  truth: Truth;
-}
-
-export interface Truth {
-  pe: Record<string, number>; // mΩ, Infinity = unterbrochen
-  iso: Record<IsoTarget, number>; // MΩ
-  lead: number; // mΩ Messleitungen
-  rcdTa: number;
-  rcdIf: number; // Anteil von IΔN
-  rcdUb: number; // V bei IΔN 10 mA
-  zs: number;
-  zi: number;
-  ulpe: number;
+  last: Result | null;
+  notice?: string;
 }
 
 function rng(seed: number) {
-  let s = seed >>> 0 || 1;
+  let x = seed >>> 0 || 1;
   return () => {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    return ((s >>> 0) % 100000) / 100000;
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    return ((x >>> 0) % 100000) / 100000;
   };
 }
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export function newSession(scenario: Scenario, seed = Date.now()): Session {
   const r = rng(seed);
-  const pe: Record<string, number> = {};
-  for (const p of PE_POINTS) pe[p.id] = Math.round(calcPe(p) * (0.74 + r() * 0.2) * 10) / 10;
-  const iso = { L1: 0, L2: 0, L3: 0, N: 0, PELV: 0 } as Record<IsoTarget, number>;
-  for (const t of ISO_TARGETS) iso[t.id] = Math.round(150 + r() * 400);
-  const f = scenario.fault;
-  if (f.kind === 'pe-open') pe[f.point] = Infinity;
-  if (f.kind === 'pe-high') pe[f.point] = Math.round((pe[f.point]! + f.extra * 1000) * 10) / 10;
-  if (f.kind === 'iso') iso[f.target] = f.mohm;
+  const pe: Partial<Record<PointId, number>> = {};
+  for (const row of RLO_ROWS) pe[row.point] = Math.max(0.01, Math.floor(row.limit * (0.45 + r() * 0.3) * 100) / 100);
+  pe['XPE:1'] = pe.XDPE;
+  if (scenario.fault === 'pe-tuer') pe.TUER = Infinity;
+  if (scenario.fault === 'pe-xd10') {
+    pe.XD10 = r2(0.84 + r() * 0.1);
+    pe.TISCH = r2((pe.XD10 ?? 0.9) + 0.03);
+  }
+  const iso: Record<number, number> = {};
+  for (const row of ISO_ROWS) iso[row.nr] = Math.round(180 + r() * 700);
+  if (scenario.fault === 'iso-l2') iso[2] = 0.42;
   return {
     scenario,
-    plant: { plugged: true, secured: false, qb1: true, rcd: true, psuDisconnected: false, pelvOpen: false },
-    tester: { mode: 'AUS', offset: false, isoVoltage: 500, rcdIn: 30, rcdType: 'AC', ul: 50, pePoint: 'schrank', isoTarget: 'L1', socket: 'XD2' },
-    log: [],
-    events: [],
-    counter: 0,
+    plant: {
+      plugged: true,
+      secured: false,
+      qb1: true,
+      fc1: true,
+      fb1: true,
+      fc3: true,
+      fc4: true,
+      qa23: false,
+      qa5: false,
+      qa6: false,
+      psuConnected: true,
+      pelvOpen: false,
+      bridge24: false,
+      motorPlugged: true,
+      fc7: scenario.fault === 'fc7' ? 0.4 : 0.16,
+      plugTester: false,
+      adapter: false,
+      tipA: null,
+      tipB: null,
+    },
+    dev: {
+      on: false,
+      pos: 'IΔN',
+      rcdIn: 30,
+      rcdType: 'AC',
+      factor: 1,
+      form: '~',
+      ul: 50,
+      netz: 'TN',
+      armed: false,
+      fuseChar: 'B',
+      fuseIn: 16,
+      section: '1,5',
+      zLimit: '2/3 Z',
+      uMode: 'UL-N-PE',
+      pol: '±',
+      offset: null,
+      rloLimit: 1,
+      isoU: 1000,
+      isoLimit: 1,
+    },
     truth: {
       pe,
       iso,
-      lead: Math.round(70 + r() * 30),
-      rcdTa: Math.round(14 + r() * 14),
-      rcdIf: 0.62 + r() * 0.25,
-      rcdUb: Math.round((0.1 + r() * 0.3) * 10) / 10,
-      zs: Math.round((0.48 + r() * 0.3) * 100) / 100,
-      zi: Math.round((0.42 + r() * 0.25) * 100) / 100,
-      ulpe: Math.round(228 + r() * 6),
+      ull: [r2(398 + r() * 6), r2(398 + r() * 6), r2(398 + r() * 6)],
+      uln: [r2(229 + r() * 4), r2(229 + r() * 4), r2(229 + r() * 4)],
+      unpe: r2(0.2 + r() * 0.4),
+      u24: r2(24.0 + r() * 0.3),
+      lead: r2(0.11 + r() * 0.04),
+      ub10: Math.round((0.2 + r() * 0.3) * 10) / 10,
+      ta: scenario.fault === 'rcd-slow' ? 245 : Math.round(14 + r() * 16),
+      iF: Math.round((6.1 + r() * 2.4) * 10) / 10,
+      zi: r2(0.44 + r() * 0.2),
     },
+    log: [],
+    events: [],
+    counter: 0,
+    last: null,
   };
 }
 
-const fmt = (x: number, d = 2) => x.toFixed(d).replace('.', ',');
+// =====================================================================
+// Zustände der Anlage
+// =====================================================================
 
-/** Liegt an der Messstelle Netzspannung an? */
-export function live(p: PlantState, where: 'XD2' | 'XD11' | 'XD13' | 'intern'): boolean {
-  if (!p.plugged) return false;
-  if (where === 'XD2') return true;
-  if (!p.qb1) return false;
-  if (where === 'XD11') return p.rcd;
-  return true;
+export const live = {
+  xd2: (p: Plant) => p.plugged && p.qb1,
+  xd11: (p: Plant) => p.plugged && p.qb1 && p.fc1 && p.fb1,
+  dc: (p: Plant) => p.plugged && p.qb1 && p.fc3 && p.psuConnected && p.fc4 && !p.bridge24,
+  xd13: (p: Plant) => p.plugged && p.qb1 && p.qa23 && (p.qa5 || p.qa6),
+};
+
+/** Folgen von Schaltzuständen anwenden; gibt einen Hinweis zurück */
+export function setPlant(s: Session, patch: Partial<Plant>): string | undefined {
+  const p = s.plant;
+  let note: string | undefined;
+  if (patch.plugged !== undefined && patch.plugged !== p.plugged) {
+    // Schütze fallen ab bzw. werden losgelassen
+    patch = { ...patch, qa23: false, qa5: false, qa6: false };
+    if (patch.plugged) patch.secured = false;
+    if (patch.plugged && (p.tipA === 'AST' || p.tipB === 'AST')) {
+      patch.tipA = p.tipA === 'AST' ? null : (patch.tipA ?? p.tipA);
+      patch.tipB = p.tipB === 'AST' ? null : (patch.tipB ?? p.tipB);
+    }
+  }
+  if ((patch.tipA === 'AST' || patch.tipB === 'AST') && (patch.plugged ?? p.plugged)) {
+    return 'Der Anschlussstecker steckt in der Steckdose – sein PE-Kontakt ist nicht zugänglich. Erst ziehen.';
+  }
+  if (patch.qa5) patch.qa6 = false;
+  if (patch.qa6) patch.qa5 = false;
+  if (patch.adapter && (patch.motorPlugged ?? p.motorPlugged)) {
+    return 'In -XD13 steckt noch der Motorstecker. Erst den Motor abstecken, dann die Messspitzen einstecken.';
+  }
+  if (patch.motorPlugged && p.adapter) patch.adapter = false;
+  Object.assign(p, patch);
+  if (p.plugged && p.qb1 && p.fc3 && p.psuConnected && p.fc4 && p.bridge24) {
+    p.fc4 = false;
+    note = 'Kurzschluss auf der 24-V-Ebene: Die Brücke L+/L− steckt noch! -FC4 hat ausgelöst. Brücke entfernen, dann -FC4 wieder einschalten.';
+  }
+  if (!p.plugged && (patch.qa23 || patch.qa5 || patch.qa6)) note = 'Spannungsfrei: Schütz von Hand geschlossen (Handbetätigung) – z. B. für die Isolationsmessung.';
+  if (p.plugged && p.qa23 && !live.dc(p)) {
+    p.qa23 = false;
+    p.qa5 = false;
+    p.qa6 = false;
+    if (patch.qa23 || patch.qa5 || patch.qa6) note = note ?? 'Ohne 24-V-Steuerspannung (Netzteil angeschlossen, -FC3 und -FC4 ein, keine Brücke) ziehen -QA2/-QA3 nicht an.';
+  }
+  if (p.plugged && (patch.qa5 || patch.qa6) && !p.qa23) {
+    p.qa5 = false;
+    p.qa6 = false;
+    note = 'Ohne -QA2/-QA3 (NOT-AUS quittiert, Freigabe Antriebe) bekommt der Wendeschütz keine Spannung.';
+  }
+  s.notice = note;
+  return note;
 }
 
-export interface MeasureResult {
-  display: Display;
-  measurement?: Omit<Measurement, 'n' | 'plant' | 'tester'>;
-  /** Änderungen an der Anlage (z. B. RCD hat ausgelöst) */
-  plantChange?: Partial<PlantState>;
-  warning?: string;
+function nodeOf(id: PointId | null): Node | null {
+  if (!id) return null;
+  if (id === 'KURZ') return 'KURZ';
+  return pointDef(id)?.node ?? null;
 }
 
-export function measure(s: Session): MeasureResult {
-  const { tester: t, plant: p, truth } = s;
-  switch (t.mode) {
-    case 'AUS':
-      return { display: { main: '', lines: [] } };
-    case 'U': {
-      const where = t.socket;
-      const on = live(p, where);
-      if (!on) {
-        return {
-          display: { main: '0', unit: 'V', lines: ['L–N 0 V · L–PE 0 V · N–PE 0 V', where === 'XD11' ? '' : 'Drehfeld: –'], level: 'ok' },
-          measurement: { mode: 'U', target: 'u:' + where, label: `Spannung an ${where}`, value: 0, text: '0 V – spannungsfrei', extra: { voltageFree: !p.plugged } },
-        };
-      }
-      if (where === 'XD11') {
-        return {
-          display: { main: String(truth.ulpe), unit: 'V', lines: [`UL-N ${truth.ulpe} V · UL-PE ${truth.ulpe} V`, 'UN-PE 0,3 V · f 50,0 Hz'] },
-          measurement: { mode: 'U', target: 'u:XD11', label: 'Spannung Steckdose -XD11', value: truth.ulpe, text: `${truth.ulpe} V, 50 Hz` },
-        };
-      }
-      const rot = s.scenario.fault.kind === 'drehfeld' && where === 'XD13' ? 'links' : 'rechts';
-      return {
-        display: {
-          main: rot === 'rechts' ? '↻ RECHTS' : '↺ LINKS',
-          lines: ['UL1-L2 401 V · UL2-L3 399 V · UL3-L1 400 V', `Drehfeld: ${rot === 'rechts' ? 'Rechtsdrehfeld (L1-L2-L3)' : 'Linksdrehfeld!'}`],
-          level: rot === 'rechts' ? 'ok' : 'err',
-        },
-        measurement: { mode: 'U', target: 'u:' + where, label: `Spannung/Drehfeld ${where}`, value: 400, text: `400 V, ${rot === 'rechts' ? 'Rechtsdrehfeld' : 'Linksdrehfeld'}`, extra: { drehfeld: rot } },
-      };
+/** Spannung zwischen zwei Punkten (Effektivwert) und ob es Gleichspannung ist */
+function voltage(s: Session, a: PointId, b: PointId): { u: number; dc: boolean; floating?: boolean } {
+  const p = s.plant;
+  const t = s.truth;
+  const na = nodeOf(a)!;
+  const nb = nodeOf(b)!;
+  const ac = live.xd2(p);
+  const phases: Record<string, number> = { L1: 0, L2: 1, L3: 2 };
+  const isPh = (n: Node) => n in phases;
+  const dcLive = live.dc(p);
+  const dcNode = (n: Node) => n === 'L+' || n === 'L-';
+  if (na === nb) return { u: 0, dc: false };
+  if (dcNode(na) || dcNode(nb)) {
+    const other = dcNode(na) ? nb : na;
+    const dn = dcNode(na) ? na : nb;
+    if (dcNode(other)) return { u: dcLive ? t.u24 : 0, dc: true };
+    // gegen PE
+    if (other === 'PE' || other === 'N') {
+      if (!dcLive) return { u: 0, dc: true };
+      if (p.pelvOpen) return { u: 1.3, dc: true, floating: true };
+      return { u: dn === 'L+' ? t.u24 : 0, dc: true };
     }
-    case 'RLO': {
-      if (p.plugged) {
-        return { display: { main: 'U ext', lines: ['Fremdspannung erkannt!', 'Messung gesperrt – Anlage freischalten'], level: 'err' }, warning: 'Niederohmmessung nur im spannungsfreien Zustand! CEE-Stecker ziehen.' };
-      }
-      const pt = PE_POINTS.find((x) => x.id === t.pePoint)!;
-      const raw = truth.pe[pt.id]!;
-      if (!isFinite(raw)) {
-        return {
-          display: { main: '> 199,9', unit: 'Ω', lines: ['IM ≥ 200 mA · ±', 'Leitung unterbrochen?'], level: 'err' },
-          measurement: { mode: 'RLO', target: 'pe:' + pt.id, label: `PE: CEE-Stecker → ${pt.label}`, value: Infinity, text: '> 199,9 Ω', extra: { offset: t.offset } },
-        };
-      }
-      const mohm = raw + (t.offset ? 0 : truth.lead);
-      const ohm = mohm / 1000;
-      return {
-        display: { main: fmt(ohm, 3), unit: 'Ω', lines: [`R+ ${fmt(ohm, 3)} Ω · R− ${fmt(ohm + 0.002, 3)} Ω`, `IM 0,21 A · ${t.offset ? 'ROFFSET aktiv' : 'ohne Offset!'}`], level: t.offset ? undefined : 'warn' },
-        measurement: { mode: 'RLO', target: 'pe:' + pt.id, label: `PE: CEE-Stecker → ${pt.label}`, value: Math.round(mohm * 10) / 10, text: `${fmt(ohm, 3)} Ω`, extra: { offset: t.offset } },
-        warning: t.offset ? undefined : 'Ohne Nullabgleich (Offset) wird der Widerstand der Messleitungen mitgemessen.',
-      };
+    // gegen einen Außenleiter
+    if (!ac) return { u: 0, dc: false };
+    return { u: t.uln[phases[other]!]!, dc: false };
+  }
+  if (!ac) return { u: 0, dc: false };
+  if (isPh(na) && isPh(nb)) {
+    const i = phases[na]!;
+    const j = phases[nb]!;
+    const key = (i + j === 1 ? 0 : i + j === 2 ? 1 : 2) as 0 | 1 | 2; // L1-L2, L1-L3, L2-L3
+    return { u: t.ull[key], dc: false };
+  }
+  if (isPh(na) || isPh(nb)) {
+    const ph = isPh(na) ? na : nb;
+    return { u: t.uln[phases[ph]!]!, dc: false };
+  }
+  // N gegen PE
+  return { u: t.unpe, dc: false };
+}
+
+function rloBetween(s: Session, a: PointId, b: PointId): number {
+  if (a === 'KURZ' && b === 'KURZ') return 0;
+  if (a === 'KURZ' || b === 'KURZ') return Infinity;
+  if (a === b) return 0;
+  const na = nodeOf(a);
+  const nb = nodeOf(b);
+  if (na !== 'PE' || nb !== 'PE') return Infinity;
+  const ra = a === 'AST' ? 0 : s.truth.pe[a];
+  const rb = b === 'AST' ? 0 : s.truth.pe[b];
+  if (ra === undefined || rb === undefined) return Infinity;
+  if (!isFinite(ra) || !isFinite(rb)) return Infinity;
+  return Math.abs(rb - ra);
+}
+
+function isoBetween(s: Session, a: PointId, b: PointId): { value: number; warn: string[] } {
+  const p = s.plant;
+  const warn: string[] = [];
+  const na = nodeOf(a);
+  const nb = nodeOf(b);
+  if (a === 'KURZ' || b === 'KURZ' || na === nb) return { value: 0, warn };
+  const row = ISO_ROWS.find((r) => samePair(r, a, b));
+  let v = row ? s.truth.iso[row.nr]! : 500;
+  if (!row && (na === 'PE') !== (nb === 'PE')) v = 400;
+  const nr = row?.nr ?? 0;
+  if (p.psuConnected) {
+    if (nr === 8) {
+      v = 0.03;
+      warn.push('Das Netzteil -TB1 hängt noch zwischen L1 und N – der Messwert ist der Netzteil-Eingang, nicht die Isolation. Und 500 V können das Netzteil beschädigen!');
+    } else if (nr === 1 || nr === 4) {
+      v = Math.min(v, 1.8);
+      warn.push('Das Netzteil -TB1 ist noch angeschlossen: Entstörkondensatoren/Varistoren verfälschen den Messwert.');
+    } else if (nr === 11 || nr === 12) {
+      warn.push('Das Netzteil -TB1 hängt noch an der 24-V-Ebene – vorher abklemmen.');
     }
-    case 'RISO': {
-      if (p.plugged) {
-        return { display: { main: 'U ext', lines: ['Fremdspannung erkannt!', 'Messung gesperrt'], level: 'err' }, warning: 'Isolationsmessung nur im spannungsfreien Zustand!' };
-      }
-      const tgt = t.isoTarget;
-      let mohm = truth.iso[tgt];
-      let warning: string | undefined;
-      if (tgt === 'PELV' && !p.pelvOpen) {
-        mohm = 0;
-        warning = 'Die Trennklemme -X_PELV ist geschlossen – M (0 V) ist mit PE verbunden. Zum Messen öffnen!';
-      } else if (tgt !== 'PELV' && !p.psuDisconnected && (tgt === 'L1' || tgt === 'N')) {
-        mohm = Math.min(mohm, 1.6);
-        warning = 'Netzteil -TB1 ist noch angeschlossen: Entstörkondensatoren/Varistoren verfälschen den Wert, und die Elektronik kann beschädigt werden!';
-      } else if (tgt === 'PELV' && !p.psuDisconnected) {
-        warning = 'Netzteil -TB1 und SPS hängen noch am 24-V-Kreis – vorher abklemmen.';
-      }
-      const show = mohm >= 999 ? '> 999' : mohm >= 10 ? String(Math.round(mohm)) : fmt(mohm, 2);
-      return {
-        display: {
-          main: show,
-          unit: 'MΩ',
-          lines: [`UISO ${t.isoVoltage} V DC · ${ISO_TARGETS.find((x) => x.id === tgt)!.label}`, mohm < (t.isoVoltage <= 250 ? 0.5 : 1) ? 'Grenzwert unterschritten!' : ''],
-          level: mohm < 1 ? 'err' : undefined,
-        },
-        measurement: { mode: 'RISO', target: 'iso:' + tgt, label: `Isolation ${tgt} – PE`, value: mohm, text: `${show} MΩ bei ${t.isoVoltage} V`, extra: { voltage: t.isoVoltage, qb1: p.qb1, psuDisconnected: p.psuDisconnected, pelvOpen: p.pelvOpen } },
-        warning,
-      };
+  }
+  if ((nr === 5 || nr === 6 || nr === 7) && p.motorPlugged && p.qa23 && (p.qa5 || p.qa6)) {
+    v = 0;
+    warn.push('Der Motor -MA10 steckt noch in -XD13 und die Schütze sind geschlossen: Du misst die Motorwicklung zwischen den Außenleitern. Motor abstecken!');
+  }
+  if (nr === 11 || nr === 12) {
+    if (!p.pelvOpen) {
+      v = nr === 12 || p.bridge24 ? 0 : 0.35;
+      warn.push('Die PELV-Trennklemme ist geschlossen – L− ist mit PE verbunden. Für die Messung öffnen.');
+    } else if (!p.bridge24 && nr === 11) {
+      v = Math.min(v, 2.4);
+      warn.push('Die 24-V-Ebene ist nicht gebrückt: Die Prüfspannung liegt über der Elektronik (SPS, Sensoren).');
     }
+  }
+  return { value: v, warn };
+}
+
+// =====================================================================
+// Anzeige
+// =====================================================================
+
+export const de = (x: number, d = 1) => x.toFixed(d).replace('.', ',');
+
+function rcdLimitsTa(d: Device): string {
+  return d.factor >= 5 ? '>0ms <40ms' : '>0ms <300ms';
+}
+
+export function ikMin(d: Device): number {
+  const ia = (d.fuseChar === 'B' ? 5 : 10) * d.fuseIn;
+  return d.zLimit === '2/3 Z' ? ia * 1.5 : ia;
+}
+
+/** Ruhebild je Stellung (vor dem Messen) */
+export function idle(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  const leds = { mains: 'off' as 'off' | 'green' | 'red', ulrl: false, rcd: false };
+  const needsMains = d.pos === 'IΔN' || d.pos === 'IF' || d.pos === 'ZL-N' || d.pos === 'ZL-PE';
+  if (d.on && needsMains) leds.mains = p.plugTester && live.xd11(p) ? 'green' : 'red';
+  const uLine = p.plugTester && live.xd11(p) ? `U ${de(s.truth.uln[0], 0)} V   f 50,0 Hz` : 'U ---V   f ---Hz';
+  switch (d.pos) {
     case 'IΔN':
-    case 'IF': {
-      if (!live(p, t.socket === 'XD2' ? 'XD2' : t.socket)) {
-        return { display: { main: '– – –', lines: ['Keine Netzspannung', 'Anlage einschalten (Stecker, QB1, RCD)'], level: 'err' } };
-      }
-      if (t.socket !== 'XD11') {
-        return {
-          display: { main: '> 1000', unit: 'ms', lines: ['Keine Auslösung', `${t.socket}: kein RCD in diesem Stromkreis`], level: 'warn' },
-          warning: 'Der RCD -FB1 schützt nur die Steckdose -XD11. Dort prüfen.',
-        };
-      }
-      const dead = s.scenario.fault.kind === 'rcd-dead';
-      const ub = Math.round(truth.rcdUb * (t.rcdIn / 10) * 10) / 10;
-      if (t.mode === 'IΔN') {
-        if (dead) {
-          return {
-            display: { main: '> 300', unit: 'ms', lines: [`UIΔN ${fmt(ub, 1)} V (UL ${t.ul} V)`, 'RCD hat NICHT ausgelöst!'], level: 'err' },
-            measurement: { mode: 'IΔN', target: 'rcd:XD11', label: 'RCD -FB1 (IΔN)', value: Infinity, text: `UIΔN ${fmt(ub, 1)} V, keine Auslösung`, extra: { ub, ta: Infinity, in: t.rcdIn, type: t.rcdType } },
-          };
-        }
-        const ta = t.rcdIn > 10 ? Math.max(6, Math.round(truth.rcdTa / 2.5)) : truth.rcdTa;
-        return {
-          display: { main: String(ta), unit: 'ms', lines: [`UIΔN ${fmt(ub, 1)} V (UL ${t.ul} V)`, `IΔN ${t.rcdIn} mA · Typ ${t.rcdType} · ausgelöst`], level: 'ok' },
-          measurement: { mode: 'IΔN', target: 'rcd:XD11', label: 'RCD -FB1 (IΔN)', value: ta, text: `UIΔN ${fmt(ub, 1)} V, tA ${ta} ms`, extra: { ub, ta, in: t.rcdIn, type: t.rcdType } },
-          plantChange: { rcd: false },
-        };
-      }
-      if (dead) {
-        return {
-          display: { main: `> ${t.rcdIn}`, unit: 'mA', lines: ['Rampe bis 100 % IΔN', 'RCD hat NICHT ausgelöst!'], level: 'err' },
-          measurement: { mode: 'IF', target: 'rcdif:XD11', label: 'RCD -FB1 Auslösestrom', value: Infinity, text: 'keine Auslösung', extra: { in: t.rcdIn, type: t.rcdType } },
-        };
-      }
-      const iF = Math.round(10 * truth.rcdIf * 10) / 10; // bezogen auf das eingebaute 10-mA-Gerät
-      return {
-        display: { main: fmt(iF, 1), unit: 'mA', lines: [`UIF ${fmt(truth.rcdUb * truth.rcdIf, 1)} V`, `Rampe (eingestellt IΔN ${t.rcdIn} mA) · ausgelöst`], level: 'ok' },
-        measurement: { mode: 'IF', target: 'rcdif:XD11', label: 'RCD -FB1 Auslösestrom', value: iF, text: `IF ${fmt(iF, 1)} mA`, extra: { in: t.rcdIn, type: t.rcdType } },
-        plantChange: { rcd: false },
-      };
-    }
-    case 'ZL-PE': {
-      if (!live(p, t.socket === 'XD2' ? 'XD2' : t.socket)) {
-        return { display: { main: '– – –', lines: ['Keine Netzspannung'], level: 'err' } };
-      }
-      if (t.socket === 'XD11') {
-        return {
-          display: { main: 'RCD', lines: ['RCD hat ausgelöst – Messung abgebrochen', 'Messstrom L–PE > 10 mA'], level: 'warn' },
-          plantChange: { rcd: false },
-          warning: 'Hinter einem 10-mA-RCD fließt der Messstrom L–PE über den RCD, und der löst aus. Laut euren Unterlagen ist bei vorhandenem RCD die Prüfung der Abschaltbedingung nicht zwingend.',
-        };
-      }
-      const ik = Math.round(truth.ulpe / truth.zs);
-      return {
-        display: { main: fmt(truth.zs, 2), unit: 'Ω', lines: [`IK ${ik} A · UL-PE ${truth.ulpe} V`, t.socket === 'XD13' ? 'L1–PE an -XD13' : 'L1–PE an -XD2'] },
-        measurement: { mode: 'ZL-PE', target: 'zs:' + t.socket, label: `Schleifenimpedanz ${t.socket}`, value: truth.zs, text: `${fmt(truth.zs)} Ω, IK ${ik} A` },
-      };
-    }
-    case 'ZL-N': {
-      if (!live(p, t.socket === 'XD2' ? 'XD2' : t.socket)) {
-        return { display: { main: '– – –', lines: ['Keine Netzspannung'], level: 'err' } };
-      }
-      const ik = Math.round(truth.ulpe / truth.zi);
-      return {
-        display: { main: fmt(truth.zi, 2), unit: 'Ω', lines: [`IK ${ik} A`, 'L–N (löst keinen RCD aus)'] },
-        measurement: { mode: 'ZL-N', target: 'zi:' + t.socket, label: `Netzinnenimpedanz ${t.socket}`, value: truth.zi, text: `${fmt(truth.zi)} Ω` },
-      };
-    }
-    case 'RE':
-      return { display: { main: '– – –', lines: ['Erdungsmessung', 'Bei dieser Prüfung nicht gefordert'], level: 'warn' }, warning: 'Den Erdungswiderstand misst man am Hauserder bzw. im TT-System – nicht am Schaltschrank.' };
+      return { pos: d.pos, rows: [{ label: 'UIΔN', limit: `<${d.ul}V`, value: '---', unit: 'V' }, { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: '---', unit: 'ms' }, { label: 'RE', value: '---', unit: 'Ω' }], bottom: uLine, leds };
+    case 'IF':
+      return { pos: d.pos, rows: [{ label: 'UIΔN', limit: `<${d.ul}V`, value: '---', unit: 'V' }, { label: `IΔ ${d.form}`, limit: `>${de(d.rcdIn * 0.5)}mA <${de(d.rcdIn)}mA`, value: '---', unit: 'mA' }, { label: 'RE', value: '---', unit: 'Ω' }], bottom: uLine, leds };
+    case 'ZL-N':
+    case 'ZL-PE':
+      return { pos: d.pos, rows: [{ label: d.pos, value: '---', unit: 'Ω' }, { label: 'IK', limit: `>${de(ikMin(d))}A`, value: '---', unit: 'A' }], line: d.pos === 'ZL-N' ? 'Prüfstecker  L1-N' : 'Prüfstecker  L1-PE', bottom: uLine, leds };
+    case 'U':
+      if (d.uMode === 'U3~') return { pos: d.pos, rows: [{ label: 'UL3-L1', value: '---', unit: 'V' }, { label: 'UL1-L2', value: '---', unit: 'V' }, { label: 'UL2-L3', value: '---', unit: 'V' }], bottom: 'Drehfeld: ---   f ---Hz', leds };
+      return { pos: d.pos, rows: [{ label: 'U', value: '---', unit: 'V' }], line: tipsLine(p), bottom: 'f ---Hz', leds };
+    case 'RLO':
+      return { pos: d.pos, rows: [{ label: `RLO ${d.pol}`, limit: `<${de(d.rloLimit, 2)}Ω`, value: '---', unit: 'Ω' }, { label: 'ROFFSET', value: d.offset === null ? 'aus' : de(d.offset, 2), unit: d.offset === null ? '' : 'Ω' }], line: tipsLine(p), leds };
+    case 'RISO':
+      return { pos: d.pos, rows: [{ label: 'RISO', limit: `>${de(d.isoLimit, 2)}MΩ`, value: '---', unit: 'MΩ' }, { label: 'UISO', limit: `UN ${d.isoU}V`, value: '---', unit: 'V' }], line: tipsLine(p), leds };
+    default:
+      return { pos: d.pos, rows: [], msg: infoText(d.pos), leds };
   }
 }
 
-// ---------------- Protokoll ----------------
-
-export type Verdict = '' | 'io' | 'nio';
-
-export interface Protocol {
-  sicht: Record<string, Verdict>;
-  pe: Record<string, { calc: string; measured: string; verdict: Verdict }>;
-  iso: Record<IsoTarget, { measured: string; verdict: Verdict }>;
-  rcd: { ub: string; ta: string; iF: string; verdict: Verdict };
-  drehfeld: { result: string; verdict: Verdict };
-  erprobung: { funktion: Verdict; rcdTaste: Verdict };
-  geraet: string;
-  ergebnis: '' | 'maengelfrei' | 'maengel';
-  maengel: string;
+function infoText(pos: DialPos): string {
+  switch (pos) {
+    case 'AUTO':
+      return 'Automatische Prüfabläufe – für diese Übung nicht nötig. Bitte eine Messfunktion wählen.';
+    case 'SETUP':
+      return 'Einstellungen (Sprache, Helligkeit, Datum …). Hier nichts verstellen.';
+    case 'RE':
+      return 'Erdungswiderstand – gehört nicht zu eurem Protokoll.';
+    case 'EXTRA':
+      return 'Sonderfunktionen – gehört nicht zu eurem Protokoll.';
+    case 'SENSOR':
+      return 'Messungen mit Stromzange/Sensor – gehört nicht zu eurem Protokoll.';
+    default:
+      return '';
+  }
 }
 
-export const SICHT_ITEMS = [
-  'Schaltungsunterlagen komplett',
-  'Betriebsmittel (Auswahl, keine Schäden, Kennzeichnung)',
-  'Leitungsanschlüsse (Isolierung, Absetzen, Befestigung)',
-  'Leitungswahl und Verlegung',
-  'PE- und N-Leiter (Anschluss, Kennzeichnung)',
-  'Schutz gegen direktes Berühren (Abdeckungen)',
-  'Überstromschutzeinrichtungen (Auswahl, Einstellung)',
-];
+function tipsLine(p: Plant): string {
+  if (p.tipA === 'KURZ' && p.tipB === 'KURZ') return 'Messspitzen kurzgeschlossen';
+  return `${pointShort(p.tipA)}  ↔  ${pointShort(p.tipB)}`;
+}
 
-export function emptyProtocol(): Protocol {
-  const pe: Protocol['pe'] = {};
-  for (const p of PE_POINTS) pe[p.id] = { calc: '', measured: '', verdict: '' };
-  const iso = {} as Protocol['iso'];
-  for (const t of ISO_TARGETS) iso[t.id] = { measured: '', verdict: '' };
+// =====================================================================
+// Tasten
+// =====================================================================
+
+function record(s: Session, m: Omit<Measurement, 'n' | 'plant' | 'dev'>): Measurement {
+  s.counter++;
+  const full: Measurement = { ...m, n: s.counter, plant: { ...s.plant }, dev: { ...s.dev } };
+  s.log.push(full);
+  return full;
+}
+
+function err(s: Session, msg: string, mains: 'off' | 'green' | 'red' = 'off'): Result {
+  const r = idle(s);
+  return { ...r, msg, level: 'err', leds: { ...r.leds, mains: mains === 'off' ? r.leds.mains : mains } };
+}
+
+/** ON/START-Taste */
+export function pressStart(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!d.on) {
+    d.on = true;
+    s.last = null;
+    return idle(s);
+  }
+  d.armed = false;
+  let res: Result;
+  switch (d.pos) {
+    case 'U':
+      res = measureU(s);
+      break;
+    case 'RLO':
+      res = measureRlo(s);
+      break;
+    case 'RISO':
+      res = measureIso(s);
+      break;
+    case 'IΔN':
+    case 'IF':
+      res = measureRcd(s);
+      break;
+    case 'ZL-N':
+    case 'ZL-PE':
+      res = measureZ(s);
+      break;
+    default:
+      res = idle(s);
+  }
+  void p;
+  s.last = res;
+  return res;
+}
+
+/** IΔN-Taste: Auslöseprüfung nach der Messung der Berührungsspannung */
+export function pressIdn(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!d.on) return (s.last = idle(s));
+  if (d.pos !== 'IΔN') {
+    return (s.last = { ...idle(s), msg: 'Die IΔN-Taste löst die Auslöseprüfung in Stellung IΔN aus.', level: 'warn' });
+  }
+  if (!d.armed) {
+    return (s.last = { ...idle(s), msg: 'Zuerst mit ON/START die Berührungsspannung UIΔN messen.', level: 'warn' });
+  }
+  d.armed = false;
+  if (!p.plugTester || !live.xd11(p)) return (s.last = err(s, 'Keine Netzspannung am Prüfstecker.', 'red'));
+  const ub = Math.round(s.truth.ub10 * (d.rcdIn / 10) * 10) / 10;
+  const re = ub / (d.rcdIn / 1000);
+  const eff = d.rcdIn * d.factor;
+  let ta: number | null;
+  if (d.form === '=') ta = null; // Typ-A-RCD erkennt glatten Gleichstrom nicht
+  else if (eff < 7) ta = null; // ½ × IΔN: darf nicht auslösen
+  else if (eff >= 40) ta = Math.round(8 + s.truth.ta / 10);
+  else if (eff > 10) ta = Math.max(8, Math.round(s.truth.ta / 2));
+  else ta = s.truth.ta;
+  if (s.scenario.fault === 'rcd-slow' && ta !== null && eff <= 10) ta = 245;
+  const limit = d.factor >= 5 ? 40 : 300;
+  const rows: Row[] = [
+    { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
+    { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: ta === null ? '>' + limit : String(ta), unit: 'ms', bad: ta === null ? d.factor >= 1 : ta >= limit },
+    { label: 'RE', value: de(re, 0), unit: 'Ω' },
+  ];
+  const m = record(s, {
+    kind: 'IDN',
+    value: ta ?? Infinity,
+    text: ta === null ? `UIΔN ${de(ub)} V, keine Auslösung` : `UIΔN ${de(ub)} V, tA ${ta} ms`,
+    extra: { ub, ta, rcdIn: d.rcdIn, type: d.rcdType, factor: d.factor, form: d.form },
+  });
+  if (ta !== null) p.fb1 = false;
+  const res: Result = {
+    pos: d.pos,
+    rows,
+    bottom: ta !== null ? 'RCD hat ausgelöst – Steckdose spannungslos' : d.factor < 1 ? 'keine Auslösung (bei ½×IΔN richtig)' : 'RCD hat NICHT ausgelöst!',
+    level: ta === null && d.factor >= 1 ? 'err' : 'ok',
+    leds: { mains: ta !== null ? 'off' : 'green', ulrl: ub >= d.ul, rcd: ta === null && d.factor >= 1 },
+    m,
+  };
+  s.last = res;
+  return res;
+}
+
+function measureU(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  const leds = { mains: 'off' as 'off' | 'green' | 'red', ulrl: false, rcd: false };
+  if (d.uMode === 'U3~') {
+    if (!p.adapter) return err(s, 'Für die Drehfeldmessung die 3-poligen Messspitzen in die CEE-Steckdose -XD13 stecken.');
+    if (!live.xd13(p)) {
+      const m = record(s, { kind: 'U3', value: 0, text: '0 V – kein Drehfeld', extra: { rot: null, qa5: p.qa5, qa6: p.qa6 } });
+      return {
+        pos: d.pos,
+        rows: [
+          { label: 'UL3-L1', value: '0,1', unit: 'V' },
+          { label: 'UL1-L2', value: '0,0', unit: 'V' },
+          { label: 'UL2-L3', value: '0,1', unit: 'V' },
+        ],
+        bottom: 'f<15,0Hz',
+        msg: 'Keine Spannung an -XD13. Die Steckdose hängt hinter -QA2/-QA3 und dem Wendeschütz: NOT-AUS quittieren und -QA5 betätigen.',
+        level: 'warn',
+        leds,
+        m,
+      };
+    }
+    let rot: 'rechts' | 'links' = p.qa5 ? 'rechts' : 'links';
+    if (s.scenario.fault === 'drehfeld') rot = rot === 'rechts' ? 'links' : 'rechts';
+    const t = s.truth;
+    const m = record(s, { kind: 'U3', value: 400, text: `${rot === 'rechts' ? 'Rechtsdrehfeld' : 'Linksdrehfeld'} (${p.qa5 ? '-QA5' : '-QA6'} betätigt)`, extra: { rot, qa5: p.qa5, qa6: p.qa6 } });
+    return {
+      pos: d.pos,
+      rows: [
+        { label: 'UL3-L1', value: de(t.ull[1]), unit: 'V' },
+        { label: 'UL1-L2', value: de(t.ull[0]), unit: 'V' },
+        { label: 'UL2-L3', value: de(t.ull[2]), unit: 'V' },
+      ],
+      bottom: `Drehfeld: ${rot === 'rechts' ? 'RECHTS ↻' : 'LINKS ↺'}   f 50,0Hz`,
+      level: rot === 'rechts' ? 'ok' : 'warn',
+      leds: { ...leds, mains: 'green' },
+      m,
+    };
+  }
+  // UL-N-PE
+  if (p.tipA && p.tipB && p.tipA !== 'KURZ') {
+    const v = voltage(s, p.tipA, p.tipB);
+    const m = record(s, {
+      kind: 'U',
+      a: p.tipA,
+      b: p.tipB,
+      value: v.u,
+      text: `${de(v.u)} V ${v.dc ? 'DC' : 'AC'}`,
+      extra: { dc: v.dc, floating: !!v.floating, plugged: p.plugged },
+    });
+    const on = v.u > 1;
+    return {
+      pos: d.pos,
+      rows: [{ label: v.dc ? 'U=' : 'U~', value: de(v.u), unit: 'V' }],
+      line: tipsLine(p),
+      bottom: on && !v.dc ? 'f 50,0Hz' : 'f<15,0Hz',
+      msg: v.floating ? 'Der Wert schwankt – die 24-V-Ebene hat keinen Bezug zu PE (PELV-Trennklemme offen?).' : undefined,
+      level: v.floating ? 'warn' : undefined,
+      leds: { ...leds, mains: on ? 'green' : 'off' },
+      m,
+    };
+  }
+  if (p.plugTester) {
+    const on = live.xd11(p);
+    const t = s.truth;
+    const m = record(s, { kind: 'U-STECKER', value: on ? t.uln[0] : 0, text: on ? `Steckdose: ${de(t.uln[0])} V` : 'Steckdose: 0 V', extra: {} });
+    return {
+      pos: d.pos,
+      rows: [
+        { label: 'UL-N', value: on ? de(t.uln[0]) : '0,0', unit: 'V' },
+        { label: 'UL-PE', value: on ? de(t.uln[0] - 0.4) : '0,0', unit: 'V' },
+        { label: 'UN-PE', value: on ? de(t.unpe) : '0,0', unit: 'V' },
+      ],
+      line: 'Prüfstecker  Steckdose -XD11',
+      bottom: on ? 'f 50,0Hz' : 'f<15,0Hz',
+      leds: { ...leds, mains: on ? 'green' : 'red' },
+      m,
+    };
+  }
+  return err(s, 'Messspitzen setzen (Spitze 1 und Spitze 2) oder Prüfstecker in die Steckdose stecken.');
+}
+
+function measureRlo(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!p.tipA || !p.tipB) return err(s, 'Beide Messspitzen setzen: Spitze 1 an den PE-Kontakt des Anschlusssteckers, Spitze 2 an den Messpunkt.');
+  if (p.tipA !== 'KURZ' && p.tipB !== 'KURZ' && [p.tipA, p.tipB].some((t) => nodeOf(t) !== 'PE')) {
+    const v = voltage(s, p.tipA, p.tipB);
+    if (v.u > 5) return { ...err(s, `Fremdspannung ${de(v.u, 0)} V! Niederohmmessung nur spannungsfrei.`, 'red'), leds: { mains: 'red', ulrl: false, rcd: false } };
+  }
+  const raw = rloBetween(s, p.tipA, p.tipB);
+  const lead = s.truth.lead;
+  const off = d.offset ?? 0;
+  const val = isFinite(raw) ? Math.max(0, r2(raw + lead - off)) : Infinity;
+  const short = p.tipA === 'KURZ' && p.tipB === 'KURZ';
+  const m = record(s, {
+    kind: 'RLO',
+    a: p.tipA,
+    b: p.tipB,
+    value: val,
+    text: isFinite(val) ? `${de(val, 2)} Ω` : '> 99,9 Ω',
+    extra: { offset: d.offset !== null, pol: d.pol, plugged: p.plugged, short },
+  });
+  const bad = !isFinite(val) || val > d.rloLimit;
   return {
-    sicht: Object.fromEntries(SICHT_ITEMS.map((x) => [x, ''])),
-    pe,
-    iso,
-    rcd: { ub: '', ta: '', iF: '', verdict: '' },
-    drehfeld: { result: '', verdict: '' },
-    erprobung: { funktion: '', rcdTaste: '' },
-    geraet: '',
-    ergebnis: '',
-    maengel: '',
+    pos: d.pos,
+    rows: [
+      { label: `RLO ${d.pol}`, limit: `<${de(d.rloLimit, 2)}Ω`, value: isFinite(val) ? de(val, 2) : '>99,9', unit: 'Ω', bad },
+      { label: 'ROFFSET', value: d.offset === null ? 'aus' : de(d.offset, 2), unit: d.offset === null ? '' : 'Ω' },
+    ],
+    line: tipsLine(p),
+    bottom: isFinite(val) ? `R+ ${de(val, 2)}Ω  R− ${de(val + 0.01, 2)}Ω  IM ≥200mA` : 'Leitung unterbrochen?',
+    msg: d.offset === null && !short ? 'Ohne ROFFSET wird der Widerstand der Messleitungen mitgemessen.' : undefined,
+    level: bad ? 'err' : d.offset === null ? 'warn' : 'ok',
+    leds: { mains: 'off', ulrl: bad, rcd: false },
+    m,
   };
 }
 
-export function parseNum(s: string): number | null {
-  const m = /-?\d+(?:[.,]\d+)?/.exec(s.replace(/\s/g, ''));
-  if (!m) return null;
-  return parseFloat(m[0].replace(',', '.'));
+/** ROFFSET-Taste in Stellung RLO */
+export function pressOffset(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (d.offset !== null) {
+    d.offset = null;
+    return (s.last = { ...idle(s), msg: 'ROFFSET gelöscht.' });
+  }
+  if (!(p.tipA === 'KURZ' && p.tipB === 'KURZ')) {
+    return (s.last = { ...idle(s), msg: 'Für den Abgleich beide Messspitzen kurzschließen (aneinanderhalten).', level: 'warn' });
+  }
+  d.offset = s.truth.lead;
+  s.counter++;
+  s.events.push({ n: s.counter, kind: 'offset' });
+  return (s.last = { ...idle(s), msg: `ROFFSET = ${de(d.offset, 2)} Ω gespeichert. Wird ab jetzt abgezogen.`, level: 'ok' });
 }
 
-// ---------------- Bewertung ----------------
+function measureIso(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!p.tipA || !p.tipB) return err(s, 'Beide Messspitzen an die Messpunkte setzen.');
+  if (p.plugged) {
+    const v = p.tipA !== 'KURZ' && p.tipB !== 'KURZ' ? voltage(s, p.tipA, p.tipB) : { u: 0 };
+    return { ...err(s, v.u > 5 ? `Fremdspannung ${de(v.u, 0)} V! Messung gesperrt.` : 'Die Anlage ist nicht freigeschaltet – Isolationsmessung nur spannungsfrei!', 'red'), leds: { mains: 'red', ulrl: false, rcd: false } };
+  }
+  const { value, warn } = isoBetween(s, p.tipA, p.tipB);
+  const shown = value > 999 ? '>999' : value >= 10 ? String(Math.round(value)) : de(value, 2);
+  const row = ISO_ROWS.find((r) => samePair(r, p.tipA, p.tipB));
+  if (row && row.u === 250 && d.isoU > 250) warn.push('Für den PELV-Stromkreis beträgt die Prüfspannung 250 V DC.');
+  if (row && row.u === 500 && d.isoU !== 500) warn.push('Für die 230/400-V-Stromkreise beträgt die Prüfspannung laut Protokoll 500 V DC.');
+  const m = record(s, {
+    kind: 'RISO',
+    a: p.tipA,
+    b: p.tipB,
+    value,
+    text: `${shown} MΩ bei ${d.isoU} V`,
+    extra: { u: d.isoU, row: row?.nr ?? 0 },
+  });
+  const bad = value < d.isoLimit;
+  return {
+    pos: d.pos,
+    rows: [
+      { label: 'RISO', limit: `>${de(d.isoLimit, 2)}MΩ`, value: shown, unit: 'MΩ', bad },
+      { label: 'UISO', limit: `UN ${d.isoU}V`, value: String(Math.round(d.isoU * 1.04)), unit: 'V' },
+    ],
+    line: tipsLine(p),
+    bottom: 'Messung beendet – Anlage entladen',
+    msg: warn.join(' '),
+    level: warn.length ? 'warn' : bad ? 'err' : 'ok',
+    leds: { mains: 'off', ulrl: false, rcd: false },
+    m,
+  };
+}
+
+function measureRcd(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!p.plugTester) return err(s, 'Prüfstecker in die Steckdose -XD11 stecken.', 'red');
+  if (!live.xd11(p)) return err(s, 'Keine Netzspannung an der Steckdose (Stecker, -QB1, -FC1, -FB1?).', 'red');
+  const ub = Math.round(s.truth.ub10 * (d.rcdIn / 10) * 10) / 10;
+  const re = ub / (d.rcdIn / 1000);
+  const uLine = `U ${de(s.truth.uln[0], 0)} V   f 50,0 Hz`;
+  if (d.pos === 'IΔN') {
+    d.armed = true;
+    record(s, { kind: 'UIDN', value: ub, text: `UIΔN ${de(ub)} V`, extra: { rcdIn: d.rcdIn } });
+    return {
+      pos: d.pos,
+      rows: [
+        { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
+        { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: '---', unit: 'ms' },
+        { label: 'RE', value: de(re, 0), unit: 'Ω' },
+      ],
+      bottom: uLine,
+      msg: 'Berührungsspannung gemessen (ohne Auslösung). Auslöseprüfung: Taste IΔN drücken.',
+      level: 'ok',
+      leds: { mains: 'green', ulrl: ub >= d.ul, rcd: false },
+    };
+  }
+  // IF: ansteigender Prüfstrom
+  const noTrip = d.form === '=';
+  const iF = s.truth.iF;
+  const m = record(s, {
+    kind: 'IF',
+    value: noTrip ? Infinity : iF,
+    text: noTrip ? 'keine Auslösung' : `IF ${de(iF)} mA`,
+    extra: { ub, rcdIn: d.rcdIn, type: d.rcdType, form: d.form },
+  });
+  if (!noTrip) p.fb1 = false;
+  const lo = d.rcdIn * 0.5;
+  const bad = noTrip || iF < lo || iF > d.rcdIn;
+  return {
+    pos: d.pos,
+    rows: [
+      { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V' },
+      { label: `IΔ ${d.form}`, limit: `>${de(lo)}mA <${de(d.rcdIn)}mA`, value: noTrip ? `>${de(d.rcdIn)}` : de(iF), unit: 'mA', bad },
+      { label: 'RE', value: de(re, 0), unit: 'Ω' },
+    ],
+    bottom: noTrip ? 'RCD hat NICHT ausgelöst!' : 'RCD hat ausgelöst – Steckdose spannungslos',
+    level: bad ? 'err' : 'ok',
+    leds: { mains: noTrip ? 'green' : 'off', ulrl: false, rcd: noTrip },
+    m,
+  };
+}
+
+function measureZ(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!p.plugTester) return err(s, 'Prüfstecker in die Steckdose -XD11 stecken.', 'red');
+  if (!live.xd11(p)) return err(s, 'Keine Netzspannung an der Steckdose.', 'red');
+  if (d.pos === 'ZL-PE') {
+    p.fb1 = false;
+    return {
+      ...idle(s),
+      msg: 'Der RCD -FB1 (10 mA) hat ausgelöst: Der Messstrom fließt L→PE über den RCD. Deshalb misst euer Protokoll die Netzinnenimpedanz ZL-N.',
+      level: 'warn',
+      leds: { mains: 'off', ulrl: false, rcd: false },
+    };
+  }
+  const zi = s.truth.zi;
+  const u = s.truth.uln[0];
+  const ik = Math.round(u / zi);
+  const min = ikMin(d);
+  const m = record(s, { kind: 'ZLN', value: zi, text: `ZL-N ${de(zi, 2)} Ω, IK ${ik} A`, extra: { zi, ik, fuse: `${d.fuseChar}${d.fuseIn}`, zLimit: d.zLimit } });
+  return {
+    pos: d.pos,
+    rows: [
+      { label: 'ZL-N', value: de(zi, 2), unit: 'Ω' },
+      { label: 'IK', limit: `>${de(min)}A`, value: String(ik), unit: 'A', bad: ik < min },
+    ],
+    line: 'Prüfstecker  L1-N',
+    bottom: `U ${de(u, 0)} V   f 50,0 Hz`,
+    level: ik < min ? 'err' : 'ok',
+    leds: { mains: 'green', ulrl: false, rcd: false },
+    m,
+  };
+}
+
+// =====================================================================
+// Speichern ins Protokoll
+// =====================================================================
+
+export type YN = '' | 'ja' | 'nein';
+
+export interface Protocol {
+  pruefgeraet: string;
+  sicht: YN[];
+  rlo: Record<number, { measured: string; ok: YN }>;
+  iso: Record<number, { measured: string; ok: YN }>;
+  isoAll: YN;
+  u: Record<number, { measured: string; ok: YN }>;
+  dreh: { result: string; ok: YN };
+  uAll: YN;
+  rcd: { taste: YN; ub: string; ubOk: YN; ta: string; taOk: YN; iF: string; ifOk: YN; all: YN };
+  oc: { ik: string; zi: string; ok: YN };
+  fk: YN[];
+  bemerkung: string;
+  maengelfrei: YN;
+}
+
+export function emptyProtocol(): Protocol {
+  const rlo: Protocol['rlo'] = {};
+  for (const r of RLO_ROWS) rlo[r.nr] = { measured: '', ok: '' };
+  const iso: Protocol['iso'] = {};
+  for (const r of ISO_ROWS) iso[r.nr] = { measured: '', ok: '' };
+  const u: Protocol['u'] = {};
+  for (const r of U_ROWS) u[r.nr] = { measured: '', ok: '' };
+  return {
+    pruefgeraet: '',
+    sicht: SICHT_ITEMS.map(() => ''),
+    rlo,
+    iso,
+    isoAll: '',
+    u,
+    dreh: { result: '', ok: '' },
+    uAll: '',
+    rcd: { taste: '', ub: '', ubOk: '', ta: '', taOk: '', iF: '', ifOk: '', all: '' },
+    oc: { ik: '', zi: '', ok: '' },
+    fk: FK_ITEMS.map(() => ''),
+    bemerkung: '',
+    maengelfrei: '',
+  };
+}
+
+/** MEM: letzte Messung in die passende Protokollzeile übernehmen */
+export function storeToProtocol(m: Measurement, pr: Protocol): { ok: boolean; text: string } {
+  switch (m.kind) {
+    case 'RLO': {
+      const other = m.a === 'AST' ? m.b : m.b === 'AST' ? m.a : null;
+      const row = RLO_ROWS.find((r) => r.point === other);
+      if (!row) return { ok: false, text: 'Diese Niederohmmessung gehört zu keiner Protokollzeile (Messpunkt 1 muss der Anschlussstecker sein).' };
+      pr.rlo[row.nr]!.measured = isFinite(m.value ?? NaN) ? de(m.value!, 2) : '> 99,9';
+      return { ok: true, text: `Niederohm Nr. ${row.nr} (${row.text}) eingetragen.` };
+    }
+    case 'RISO': {
+      const row = ISO_ROWS.find((r) => samePair(r, m.a ?? null, m.b ?? null));
+      if (!row) return { ok: false, text: 'Diese Isolationsmessung gehört zu keiner Protokollzeile.' };
+      const v = m.value!;
+      pr.iso[row.nr]!.measured = v > 999 ? '> 999' : v >= 10 ? String(Math.round(v)) : de(v, 2);
+      return { ok: true, text: `Isolation Nr. ${row.nr} (${row.text}) eingetragen.` };
+    }
+    case 'U': {
+      const row = U_ROWS.find((r) => samePair(r, m.a ?? null, m.b ?? null));
+      if (!row) return { ok: false, text: 'Diese Spannungsmessung gehört zu keiner Protokollzeile.' };
+      pr.u[row.nr]!.measured = de(m.value!);
+      return { ok: true, text: `Betriebsspannung Nr. ${row.nr} (${row.text}) eingetragen.` };
+    }
+    case 'U3':
+      if (!m.extra.rot) return { ok: false, text: 'Ohne Spannung gibt es kein Drehfeld zum Eintragen.' };
+      pr.dreh.result = m.extra.rot === 'rechts' ? 'Rechtsdrehfeld' : 'Linksdrehfeld';
+      return { ok: true, text: 'Drehfeld eingetragen.' };
+    case 'IDN':
+      pr.rcd.ub = de(Number(m.extra.ub));
+      pr.rcd.ta = m.extra.ta === null ? 'keine Auslösung' : String(m.extra.ta);
+      return { ok: true, text: 'Berührungsspannung und Auslösezeit eingetragen.' };
+    case 'IF':
+      pr.rcd.iF = isFinite(m.value ?? NaN) ? de(m.value!) : 'keine Auslösung';
+      return { ok: true, text: 'Auslösestrom eingetragen.' };
+    case 'ZLN':
+      pr.oc.ik = String(m.extra.ik);
+      pr.oc.zi = de(Number(m.extra.zi), 2);
+      return { ok: true, text: 'Kurzschlussstrom und Impedanz eingetragen.' };
+    default:
+      return { ok: false, text: 'Diese Messung gehört nicht ins Protokoll.' };
+  }
+}
+
+// =====================================================================
+// Ereignisse (Erprobung)
+// =====================================================================
+
+export function rcdTestButton(s: Session): string {
+  const p = s.plant;
+  if (!live.xd2(p) || !p.fc1) return 'Die Prüftaste funktioniert nur, wenn der RCD unter Spannung steht (Stecker, -QB1, -FC1 ein).';
+  if (!p.fb1) return 'Der RCD ist aus – erst wieder einschalten.';
+  p.fb1 = false;
+  s.counter++;
+  s.events.push({ n: s.counter, kind: 'taste' });
+  return 'Prüftaste gedrückt: Der RCD hat ausgelöst. Danach wieder einschalten.';
+}
+
+export function operatingState(p: Plant): string[] {
+  const missing: string[] = [];
+  if (!p.plugged) missing.push('Anschlussstecker einstecken');
+  if (!p.qb1) missing.push('-QB1 einschalten');
+  if (!p.fc1 || !p.fb1 || !p.fc3 || !p.fc4) missing.push('alle LS-Schalter und den RCD einschalten');
+  if (!p.psuConnected) missing.push('Netzteil -TB1 wieder anschließen');
+  if (p.pelvOpen) missing.push('PELV-Trennklemme schließen');
+  if (p.bridge24) missing.push('Brücke auf der 24-V-Ebene entfernen');
+  if (!p.motorPlugged) missing.push('Motorstecker wieder in -XD13 stecken');
+  return missing;
+}
+
+export function functionCheck(s: Session): string {
+  const missing = operatingState(s.plant);
+  if (missing.length) return 'Die Anlage ist noch nicht betriebsbereit: ' + missing.join(', ') + '.';
+  if (!s.plant.qa23) return 'NOT-AUS quittieren (Reset), damit -QA2/-QA3 anziehen.';
+  s.counter++;
+  s.events.push({ n: s.counter, kind: 'funktion' });
+  return 'Funktionskontrolle durchgeführt: NOT-AUS, Tippbetrieb, Automatik und Leuchtmelder funktionieren.';
+}
+
+// =====================================================================
+// Bewertung
+// =====================================================================
 
 export interface CheckItem {
   id: string;
@@ -483,94 +1135,142 @@ export interface CheckItem {
   text: string;
   ok: boolean;
   hint?: string;
-  /** zählt nicht zur Pflicht */
-  bonus?: boolean;
+}
+
+const filled = (x: string) => x.trim().length > 0;
+
+export function remainingFault(s: Session): boolean {
+  const f = s.scenario.fault;
+  if (f === 'none') return false;
+  if (f === 'fc7') return Math.abs(s.plant.fc7 - 0.16) > 0.001;
+  return true;
 }
 
 export function evaluate(s: Session, pr: Protocol): CheckItem[] {
   const L = s.log;
-  const out: CheckItem[] = [];
-  const add = (group: string, id: string, ok: boolean, text: string, hint?: string, bonus?: boolean) => out.push({ group, id, ok, text, hint, bonus });
   const f = s.scenario.fault;
+  const out: CheckItem[] = [];
+  const add = (group: string, id: string, ok: boolean, text: string, hint?: string) => out.push({ group, id, ok, text, hint });
+
+  // Besichtigung
+  const fc7ok = Math.abs(s.plant.fc7 - 0.16) < 0.001;
+  add('Besichtigung', 'sicht', pr.sicht.every((x) => x !== ''), 'Besichtigung der Elektrik vollständig ausgefüllt');
+  add('Besichtigung', 'sicht-ok', pr.sicht.slice(0, 15).every((x) => x === 'ja'), 'Besichtigungspunkte 1–15 richtig bewertet', 'An der Verdrahtung ist in dieser Übung alles in Ordnung.');
+  add('Besichtigung', 'fc7', pr.sicht[15] === (fc7ok ? 'ja' : 'nein'), 'Motorschutzschalter -FC7 geprüft und richtig bewertet', 'Schau dir die Einstellung von -FC7 im Schaltschrank an: 0,16 A laut Motortypenschild.');
 
   // Sicherheit
-  const vf = L.find((m) => m.mode === 'U' && m.extra?.voltageFree && (m.target === 'u:XD2' || m.target === 'u:XD13'));
-  const firstDead = L.find((m) => m.mode === 'RLO' || m.mode === 'RISO');
-  add('Sicherheit', 'spannungsfrei', !!vf && (!firstDead || vf.n < firstDead.n), 'Vor den Messungen im spannungsfreien Zustand: Spannungsfreiheit festgestellt (Funktion U, an -XD2 oder -XD13)', 'Stecker ziehen und mit dem Prüfgerät in Stellung U an den Einspeiseklemmen -XD2 messen – vor RLO und RISO.');
-  const secured = L.some((m) => (m.mode === 'RLO' || m.mode === 'RISO') && m.plant.secured);
-  add('Sicherheit', 'gesichert', secured, 'Gegen Wiedereinschalten gesichert (Stecker unter Kontrolle)', '2. Sicherheitsregel: Stecker in Sichtweite ablegen bzw. abdecken – im Simulator „gegen Wiedereinstecken sichern“.');
+  const firstDead = L.find((m) => m.kind === 'RLO' || m.kind === 'RISO');
+  const vf = L.find((m) => m.kind === 'U' && !m.plant.plugged && [m.a, m.b].some((x) => x?.startsWith('XD2')));
+  add('Sicherheit', 'spannungsfrei', !!vf && (!firstDead || vf.n < firstDead.n), 'Vor Niederohm- und Isolationsmessung: freigeschaltet und Spannungsfreiheit an -XD2 festgestellt (Stellung U)', 'Anschlussstecker ziehen, dann mit dem Prüfgerät in Stellung U z. B. -XD2:1 gegen -XD2:7 messen – erst dann RLO und RISO.');
+  add('Sicherheit', 'gesichert', L.some((m) => (m.kind === 'RLO' || m.kind === 'RISO') && m.plant.secured), 'Gegen Wiedereinschalten gesichert', 'Den gezogenen Stecker unter Kontrolle halten (Sicherheitsregel 2).');
 
-  // Schutzleiter
-  const firstRlo = L.find((m) => m.mode === 'RLO' && m.value !== undefined);
-  add('Schutzleiter', 'offset', !!firstRlo && L.filter((m) => m.mode === 'RLO' && m.value !== undefined).every((m) => m.extra?.offset), 'Nullabgleich (Offset) der Messleitungen vor der Niederohmmessung', 'Messspitzen zusammenhalten und den Offset/ΔR-Abgleich ausführen – sonst misst du die Messleitungen mit.');
-  for (const p of PE_POINTS) {
-    const m = L.find((x) => x.target === 'pe:' + p.id && x.extra?.offset);
-    const row = pr.pe[p.id]!;
-    add('Schutzleiter', 'pe-m-' + p.id, !!m, `Gemessen: CEE-Stecker → ${p.label}`, 'Stellung RLO, Messpunkt wählen, START.');
-    const c = parseNum(row.calc);
-    const exp = calcPe(p);
-    add('Schutzleiter', 'pe-c-' + p.id, c !== null && Math.abs(c - exp) <= Math.max(2, exp * 0.03), `Berechneter Wert ${p.label} richtig eingetragen`, `Formel: R = Länge · R′ + Klemmstellen · 15 mΩ (hier ${String(p.length).replace('.', ',')} m und ${p.clamps} Klemmstellen).`);
-    const bad = !isFinite(s.truth.pe[p.id]!) || s.truth.pe[p.id]! > exp * 1.5;
-    add('Schutzleiter', 'pe-v-' + p.id, row.verdict === (bad ? 'nio' : 'io'), `Bewertung ${p.label} stimmt`, 'Vergleiche den Messwert mit dem berechneten Wert. Deutlich darüber oder „unterbrochen“ = n. i. O.');
+  // Niederohm
+  const offsetBefore = s.events.find((e) => e.kind === 'offset');
+  const firstRlo = L.find((m) => m.kind === 'RLO' && !m.extra.short);
+  add('Niederohm', 'offset', !!offsetBefore && (!firstRlo || offsetBefore.n < firstRlo.n), 'ROFFSET (Messleitungen) vor der ersten Messung abgeglichen', 'Stellung RLO, beide Messspitzen kurzschließen, ROFFSET drücken.');
+  for (const row of RLO_ROWS) {
+    const m = L.find((x) => x.kind === 'RLO' && !x.plant.plugged && x.extra.offset && ((x.a === 'AST' && x.b === row.point) || (x.b === 'AST' && x.a === row.point)));
+    add('Niederohm', 'rlo-' + row.nr, !!m && filled(pr.rlo[row.nr]!.measured), `Nr. ${row.nr} (${row.text}) gemessen und eingetragen`, 'Spitze 1 an AST, Spitze 2 an den Messpunkt, START, MEM.');
+    const truthV = s.truth.pe[row.point] ?? Infinity;
+    const exp: YN = isFinite(truthV) && truthV <= row.limit ? 'ja' : 'nein';
+    add('Niederohm', 'rlo-v-' + row.nr, pr.rlo[row.nr]!.ok === exp, `Nr. ${row.nr} (${row.text}) richtig bewertet`, 'Messwert mit dem Grenzwert der Zeile vergleichen.');
   }
 
   // Isolation
-  for (const t of ['L1', 'L2', 'L3', 'N'] as IsoTarget[]) {
-    const ms = L.filter((x) => x.target === 'iso:' + t);
-    const good = ms.find((x) => x.extra?.voltage === 500 && x.extra?.qb1 && x.extra?.psuDisconnected);
-    add('Isolation', 'iso-' + t, !!good, `Isolation ${t} – PE mit 500 V DC, Hauptschalter EIN, Netzteil abgeklemmt`, ms.length === 0 ? 'Stellung RISO, 500 V, Messpunkt wählen.' : !ms.some((x) => x.extra?.voltage === 500) ? 'Für 230/400-V-Kreise beträgt die Prüfspannung 500 V DC.' : !ms.some((x) => x.extra?.qb1) ? 'Hauptschalter -QB1 muss EIN sein, sonst wird nur bis zum Schalter gemessen.' : 'Netzteil -TB1/SPS vorher abklemmen (FC3 aus, Netzteil-Eingang trennen).');
-    const bad = s.truth.iso[t] < 1;
-    add('Isolation', 'iso-v-' + t, pr.iso[t].verdict === (bad ? 'nio' : 'io'), `Bewertung ${t} – PE stimmt`, 'Grenzwert bei 500 V: ≥ 1 MΩ.');
+  for (const row of ISO_ROWS) {
+    const ms = L.filter((x) => x.kind === 'RISO' && x.extra.row === row.nr);
+    const valid = ms.find((x) => {
+      const p = x.plant;
+      if (x.extra.u !== row.u) return false;
+      if (row.u === 250) return p.pelvOpen && p.bridge24 && !p.psuConnected;
+      const switches = p.qb1 && p.fc1 && p.fb1 && p.fc3 && p.fc4 && p.qa23 && (p.qa5 || p.qa6);
+      return switches && !p.psuConnected && !(row.nr >= 5 && row.nr <= 7 && p.motorPlugged);
+    });
+    let hint = 'Stellung RISO, Prüfspannung wählen, Messspitzen an die beiden Klemmen, START, MEM.';
+    if (ms.length) {
+      const last = ms[ms.length - 1]!;
+      const p = last.plant;
+      if (last.extra.u !== row.u) hint = `Prüfspannung für diese Zeile: ${row.u} V DC.`;
+      else if (row.u === 500 && p.psuConnected) hint = 'Vorher das Netzteil -TB1 abklemmen (Verbraucher abklemmen).';
+      else if (row.u === 500 && !(p.qb1 && p.fc1 && p.fb1 && p.fc3 && p.fc4)) hint = 'Hauptschalter und alle LS-Schalter/RCD schließen – sonst misst du nicht die ganze Anlage.';
+      else if (row.u === 500 && !(p.qa23 && (p.qa5 || p.qa6))) hint = 'Schütze -QA2/-QA3 und -QA5 von Hand schließen, damit der Motorabgang mitgemessen wird.';
+      else if (row.u === 500 && p.motorPlugged) hint = 'Zwischen den Außenleitern misst du sonst die Motorwicklung: Motor aus -XD13 abstecken.';
+      else if (row.u === 250) hint = 'Für PELV: Netzteil abklemmen, PELV-Trennklemme öffnen, 24-V-Ebene brücken.';
+    }
+    add('Isolation', 'iso-' + row.nr, !!valid && filled(pr.iso[row.nr]!.measured), `Nr. ${row.nr} (${row.text}) richtig gemessen und eingetragen`, hint);
+    const exp: YN = s.truth.iso[row.nr]! >= row.limit ? 'ja' : 'nein';
+    add('Isolation', 'iso-v-' + row.nr, pr.iso[row.nr]!.ok === exp, `Nr. ${row.nr} (${row.text}) richtig bewertet`, `Vorgabewert ≥ ${de(row.limit)} MΩ.`);
   }
-  const pelv = L.find((x) => x.target === 'iso:PELV' && x.extra?.voltage === 250 && x.extra?.pelvOpen);
-  add('Isolation', 'iso-pelv', !!pelv, '24-V-PELV-Kreis mit 250 V gemessen, Trennklemme -X_PELV geöffnet', 'SELV/PELV: Prüfspannung 250 V DC, Grenzwert 0,5 MΩ.', true);
+  add('Isolation', 'iso-all', pr.isoAll === (f === 'iso-l2' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen den DIN/VDE-Vorschriften“ (Isolation) richtig angekreuzt');
 
-  // RCD
-  const rcd = L.find((x) => x.mode === 'IΔN' && x.target === 'rcd:XD11');
-  add('RCD', 'rcd', !!rcd && rcd.extra?.in === 10 && rcd.extra?.type === 'A', 'RCD -FB1 mit IΔN = 10 mA, Typ A an der Steckdose -XD11 geprüft', !rcd ? 'Stellung IΔN, Prüfstecker in -XD11.' : 'Am Prüfgerät die Werte des eingebauten RCD einstellen: 10 mA, Typ A.');
-  const ub = parseNum(pr.rcd.ub);
-  const ta = parseNum(pr.rcd.ta);
-  add('RCD', 'rcd-prot', ub !== null && (f.kind === 'rcd-dead' || ta !== null), 'Berührungsspannung und Auslösezeit im Protokoll eingetragen');
-  add('RCD', 'rcd-v', pr.rcd.verdict === (f.kind === 'rcd-dead' ? 'nio' : 'io'), 'Bewertung RCD stimmt', 'UIΔN ≤ UL (50 V) und tA ≤ 300 ms, der RCD muss auslösen.');
-  add('RCD', 'rcd-if', L.some((x) => x.mode === 'IF' && x.target === 'rcdif:XD11'), 'Auslösestrom IF gemessen (steht im Protokoll aus Teil 1)', 'IF muss zwischen 50 % und 100 % von IΔN liegen.', true);
+  // Betriebsspannung
+  for (const row of U_ROWS) {
+    const m = L.find((x) => x.kind === 'U' && samePair(row, x.a ?? null, x.b ?? null) && x.plant.plugged && Math.abs((x.value ?? 0) - row.nominal) <= Math.max(3, row.nominal * 0.1) && !x.extra.floating);
+    let hint = 'Stellung U, Messspitzen an die beiden Klemmen, START, MEM.';
+    if (row.dc) hint = 'Für 24 V: -FC3 und -FC4 ein, Netzteil angeschlossen, Brücke entfernt, PELV-Trennklemme geschlossen.';
+    add('Betriebsspannung', 'u-' + row.nr, !!m && filled(pr.u[row.nr]!.measured), `Nr. ${row.nr} (${row.text}) gemessen und eingetragen`, hint);
+    add('Betriebsspannung', 'u-v-' + row.nr, pr.u[row.nr]!.ok === 'ja', `Nr. ${row.nr} (${row.text}) richtig bewertet`);
+  }
 
   // Drehfeld
-  const df = L.find((x) => x.target === 'u:XD13' && x.extra?.drehfeld);
-  add('Drehfeld', 'df', !!df, 'Drehfeld an der CEE-Steckdose -XD13 geprüft', 'Stellung U, Drehstrom-Adapter an -XD13, Anlage eingeschaltet.');
-  add('Drehfeld', 'df-v', pr.drehfeld.verdict === (f.kind === 'drehfeld' ? 'nio' : 'io'), 'Bewertung Drehfeld stimmt', 'An der CEE-Steckdose muss ein Rechtsdrehfeld anliegen.');
+  const df = L.find((x) => x.kind === 'U3' && x.extra.rot && x.extra.qa5);
+  add('Drehfeld', 'dreh', !!df && filled(pr.dreh.result), 'Drehfeld an -XD13 mit betätigtem -QA5 gemessen und eingetragen', 'Motor abstecken, 3-polige Messspitzen in -XD13, NOT-AUS quittieren, -QA5 betätigen, Stellung U → U3~, START.');
+  add('Drehfeld', 'dreh-v', pr.dreh.ok === (f === 'drehfeld' ? 'nein' : 'ja'), 'Drehfeld richtig bewertet (Vorgabe: Rechtsdrehfeld bei -QA5)');
+  add('Drehfeld', 'u-all', pr.uAll === (f === 'drehfeld' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen …“ (Spannung/Drehfeld) richtig angekreuzt');
 
-  // Erprobung
-  add('Erprobung', 'taste', s.events.some((e) => e.kind === 'rcd-taste'), 'RCD-Prüftaste betätigt (Erprobung)', 'Anlage einschalten und die Prüftaste „T“ am RCD drücken.');
-  add('Erprobung', 'funktion', s.events.some((e) => e.kind === 'funktion'), 'Funktionsprüfung der Anlage durchgeführt');
+  // RCD
+  add('RCD', 'taste', s.events.some((e) => e.kind === 'taste') && pr.rcd.taste === 'ja', 'Prüftaste des RCD betätigt und eingetragen');
+  const idn = L.find((x) => x.kind === 'IDN' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.factor === 1 && x.extra.form !== '=');
+  add('RCD', 'idn', !!idn && filled(pr.rcd.ub) && filled(pr.rcd.ta), 'IΔN-Prüfung mit 10 mA, Typ A, 1×IΔN durchgeführt und eingetragen', 'Am Gerät die Daten des eingebauten RCD einstellen: 10 mA, Typ A, 1×IΔN, Sinus ~. START (UIΔN), dann Taste IΔN (tA).');
+  add('RCD', 'ub-v', pr.rcd.ubOk === 'ja', 'Berührungsspannung richtig bewertet (< 50 V)');
+  add('RCD', 'ta-v', pr.rcd.taOk === (f === 'rcd-slow' ? 'nein' : 'ja'), 'Auslösezeit richtig bewertet (Vorgabe ≤ 200 ms)', 'Vergleiche mit dem Vorgabewert im Protokoll – nicht nur mit der Grenze am Gerät.');
+  const ifm = L.find((x) => x.kind === 'IF' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.form !== '=');
+  add('RCD', 'if', !!ifm && filled(pr.rcd.iF), 'Auslösestrom mit 10 mA, Typ A gemessen und eingetragen', 'Stellung IF, gleiche RCD-Einstellungen, START.');
+  add('RCD', 'if-v', pr.rcd.ifOk === 'ja', 'Auslösestrom richtig bewertet (5–10 mA)');
+  add('RCD', 'rcd-all', pr.rcd.all === (f === 'rcd-slow' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen …“ (RCD) richtig angekreuzt');
 
-  // Protokoll / Abschluss
-  add('Protokoll', 'sicht', SICHT_ITEMS.every((x) => pr.sicht[x] !== ''), 'Besichtigung vollständig abgehakt');
-  add('Protokoll', 'geraet', pr.geraet.trim().length > 2, 'Verwendetes Messgerät eingetragen (Fabrikat, Typ)');
-  const shouldMaengel = f.kind !== 'none';
-  add('Protokoll', 'ergebnis', pr.ergebnis === (shouldMaengel ? 'maengel' : 'maengelfrei'), 'Prüfergebnis (Mängel ja/nein) stimmt', 'Ist irgendeine Messung n. i. O., hat die Anlage Mängel.');
-  const back = s.plant.psuDisconnected === false && s.plant.pelvOpen === false;
-  add('Protokoll', 'rueckbau', back, 'Nach der Prüfung zurückgebaut: Netzteil wieder angeschlossen, Trennklemme -X_PELV geschlossen', 'Sonst funktioniert die Anlage nicht bzw. der PELV-Kreis ist nicht mehr geerdet.');
+  // Überstromschutz
+  const z = L.find((x) => x.kind === 'ZLN' && x.extra.fuse === 'B10');
+  add('Überstromschutz', 'zln', !!z && filled(pr.oc.ik) && filled(pr.oc.zi), 'ZL-N an der Steckdose mit Einstellung B10 gemessen, IK und ZI eingetragen', 'Stellung ZL-N, Sicherung -FC1 = B 10 A einstellen, Prüfstecker in -XD11, START.');
+  add('Überstromschutz', 'zln-v', pr.oc.ok === 'ja', 'Abschaltbedingung richtig bewertet (IK ≥ 130 % · 5 · 10 A = 65 A)');
+
+  // Funktion und Abschluss
+  add('Funktionskontrolle', 'fk', s.events.some((e) => e.kind === 'funktion') && pr.fk.every((x) => x === 'ja'), 'Funktionskontrolle nach dem Rückbau durchgeführt und eingetragen', 'Alles zurückbauen (Netzteil, Trennklemme, Brücke, Motorstecker), einschalten, NOT-AUS quittieren, Funktionskontrolle.');
+  const back = operatingState(s.plant).length === 0 && !s.plant.adapter;
+  add('Abschluss', 'rueckbau', back, 'Anlage zurückgebaut und betriebsbereit (Netzteil, Trennklemme, Brücke, Motor, LS-Schalter)', operatingState(s.plant).join(', ') || 'Messspitzen aus -XD13 entfernen.');
+  add('Abschluss', 'geraet', filled(pr.pruefgeraet), 'Prüfgerät im Protokoll eingetragen');
+  add('Abschluss', 'ergebnis', pr.maengelfrei === (remainingFault(s) ? 'nein' : 'ja'), '„Anlage entspricht den Regeln und ist mängelfrei“ richtig angekreuzt');
   return out;
 }
 
 export function score(items: CheckItem[]) {
-  const req = items.filter((i) => !i.bonus);
-  const ok = req.filter((i) => i.ok).length;
-  return { ok, total: req.length, passed: ok === req.length, bonus: items.filter((i) => i.bonus && i.ok).length };
+  const ok = items.filter((i) => i.ok).length;
+  return { ok, total: items.length, passed: ok === items.length };
 }
 
-/** Schrittliste für die geführte Prüfung */
-export const GUIDE: { title: string; text: string; done: (ids: Set<string>) => boolean }[] = [
-  { title: 'Besichtigen', text: 'Im Protokoll die Besichtigung abhaken. Bei der echten Prüfung schaust du dir dabei jeden Punkt am Schaltschrank an.', done: (ok) => ok.has('sicht') },
-  { title: 'Freischalten & sichern', text: 'CEE-Stecker ziehen und gegen Wiedereinstecken sichern.', done: (ok) => ok.has('gesichert') || ok.has('spannungsfrei') },
-  { title: 'Spannungsfreiheit feststellen', text: 'Drehschalter auf U, Messstelle „Einspeiseklemmen -XD2“, START. Es müssen 0 V angezeigt werden.', done: (ok) => ok.has('spannungsfrei') },
-  { title: 'Offset abgleichen', text: 'Drehschalter auf RLO, Messspitzen zusammenhalten und „Offset abgleichen“ drücken.', done: (ok) => ok.has('offset') },
-  { title: 'Schutzleiter messen', text: 'Für jede der 8 Strecken: Messpunkt wählen, START, „ins Protokoll“. Berechnete Werte eintragen (Formel steht im Protokoll) und bewerten.', done: (ok) => PE_POINTS.every((p) => ok.has('pe-m-' + p.id) && ok.has('pe-c-' + p.id) && ok.has('pe-v-' + p.id)) },
-  { title: 'Für RISO vorbereiten', text: 'Hauptschalter -QB1 EIN (Stecker bleibt gezogen!), Netzteil -TB1/SPS abklemmen.', done: (ok) => ok.has('iso-L1') || ok.has('iso-N') },
-  { title: 'Isolation messen', text: 'Drehschalter auf RISO, 500 V. L1, L2, L3 und N jeweils gegen PE messen, ins Protokoll übernehmen, bewerten. Bonus: PELV mit 250 V (Trennklemme öffnen).', done: (ok) => ['L1', 'L2', 'L3', 'N'].every((t) => ok.has('iso-' + t) && ok.has('iso-v-' + t)) },
-  { title: 'Zurückbauen & einschalten', text: 'Netzteil wieder anschließen, Trennklemme schließen. Stecker wieder einstecken.', done: (ok) => ok.has('rueckbau') },
-  { title: 'RCD prüfen', text: 'Drehschalter auf IΔN, 10 mA, Typ A einstellen. Prüfstecker in Steckdose -XD11, START. Werte übernehmen, bewerten. RCD danach wieder einschalten.', done: (ok) => ok.has('rcd') && ok.has('rcd-v') },
-  { title: 'Drehfeld prüfen', text: 'Drehschalter auf U, Adapter an CEE-Steckdose -XD13, START. Rechtsdrehfeld?', done: (ok) => ok.has('df') && ok.has('df-v') },
-  { title: 'Erproben', text: 'RCD-Prüftaste drücken (danach RCD wieder einschalten) und Funktionsprüfung der Anlage durchführen.', done: (ok) => ok.has('taste') && ok.has('funktion') },
-  { title: 'Protokoll abschließen', text: 'Messgerät eintragen, Prüfergebnis ankreuzen und „Prüfung abschließen“.', done: (ok) => ok.has('geraet') && ok.has('ergebnis') },
+// =====================================================================
+// Geführter Ablauf
+// =====================================================================
+
+export const GUIDE: { title: string; text: string; ids: (string | RegExp)[]; any?: boolean }[] = [
+  { title: 'Besichtigen', text: 'Protokoll → Besichtigung der Elektrik ausfüllen. Schau dir im Schaltschrank auch die Einstellung des Motorschutzschalters -FC7 an.', ids: ['sicht', 'sicht-ok', 'fc7'] },
+  { title: 'Freischalten und sichern', text: 'Schaltschrank: Anschlussstecker ziehen und gegen Wiedereinstecken sichern.', ids: ['gesichert'] },
+  { title: 'Spannungsfreiheit feststellen', text: 'Prüfgerät einschalten (ON/START), Drehschalter auf U (UL-N-PE). Messspitzen an -XD2:1 und -XD2:7, START: 0 V?', ids: ['spannungsfrei'] },
+  { title: 'Messleitungen abgleichen', text: 'Drehschalter auf RLO. Messzubehör: „Spitzen kurzschließen“, dann am Gerät ROFFSET drücken.', ids: ['offset'] },
+  { title: 'Niederohmmessung', text: 'Spitze 1 an AST, Spitze 2 nacheinander an die 14 Messpunkte. Jeweils START und MEM (ins Protokoll), dann mit dem Grenzwert vergleichen.', ids: [/^rlo-/] },
+  { title: 'Isolationsmessung vorbereiten', text: 'Netzteil -TB1 abklemmen, PELV-Trennklemme öffnen, 24-V-Ebene brücken, Motor aus -XD13 abstecken. -QB1, LS-Schalter und RCD ein, -QA2/-QA3 und -QA5 von Hand schließen.', ids: [/^iso-([1-9]|10)$/], any: true },
+  { title: 'Isolation 500 V', text: 'Drehschalter auf RISO, UN = 500 V. Zeilen 1–10 messen (L1/L2/L3/N gegen PE und untereinander), MEM, bewerten.', ids: [/^iso-(v-)?([1-9]|10)$/] },
+  { title: 'Isolation PELV 250 V', text: 'UN = 250 V. -X1:1 und -X1:6 jeweils gegen -XPE:1 messen. Danach „Alle Messwerte entsprechen …“ ankreuzen.', ids: [/^iso-(v-)?1[12]$/, 'iso-all'] },
+  { title: 'Zurückbauen und einschalten', text: 'Brücke entfernen, Trennklemme schließen, Netzteil anschließen. Schütze loslassen. Anschlussstecker einstecken (Motor bleibt für die Drehfeldmessung noch abgesteckt).', ids: [/^u-\d$/], any: true },
+  { title: 'Betriebsspannung', text: 'Drehschalter auf U (UL-N-PE). Die 9 Spannungen an -XD2 und -X1 messen, MEM, bewerten.', ids: [/^u-(v-)?\d$/] },
+  { title: 'Drehfeld', text: '3-polige Messspitzen in -XD13. NOT-AUS quittieren (-QA2/-QA3), -QA5 betätigen. U → U3~, START, MEM, bewerten.', ids: ['dreh', 'dreh-v', 'u-all'] },
+  { title: 'RCD', text: 'Prüftaste drücken (RCD wieder ein). Prüfstecker in -XD11. IΔN: 10 mA, Typ A, 1×IΔN, ~ einstellen. START, dann IΔN-Taste, MEM. RCD wieder ein, IF: START, MEM. Bewerten.', ids: ['taste', 'idn', 'ub-v', 'ta-v', 'if', 'if-v', 'rcd-all'] },
+  { title: 'Überstromschutz', text: 'Drehschalter auf ZL-N, Sicherung B 10 A einstellen, START, MEM. IK ≥ 65 A?', ids: ['zln', 'zln-v'] },
+  { title: 'Funktion und Abschluss', text: 'Messspitzen aus -XD13, Motor einstecken, Funktionskontrolle. Prüfgerät eintragen, Ergebnis ankreuzen, „Prüfung abschließen“.', ids: ['fk', 'rueckbau', 'geraet', 'ergebnis'] },
 ];
+
+export function guideDone(step: (typeof GUIDE)[number], items: CheckItem[]): boolean {
+  const rel = items.filter((i) => step.ids.some((k) => (typeof k === 'string' ? i.id === k : k.test(i.id))));
+  if (rel.length === 0) return false;
+  return step.any ? rel.some((i) => i.ok) : rel.every((i) => i.ok);
+}
