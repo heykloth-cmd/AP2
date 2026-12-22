@@ -6,5 +6,6 @@ dist
 # Prüfungsunterlagen und PC-WORX-Projekte gehören NICHT ins öffentliche Repo
 *.pdf
 *.zwt
+*.docx
 unterlagen/
 *.tsbuildinfo
