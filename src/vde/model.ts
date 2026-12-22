@@ -17,7 +17,11 @@
 
 export type DialPos = 'AUTO' | 'SETUP' | 'IΔN' | 'IF' | 'ZL-PE' | 'ZL-N' | 'RE' | 'RLO' | 'RISO' | 'EXTRA' | 'SENSOR' | 'U';
 
-/** Stellungen des Drehschalters. `seen` = auf den Fotos des echten Geräts zu sehen. */
+/**
+ * Stellungen des Drehschalters in der Reihenfolge der Bedienungsanleitung (Serie PROFITEST MASTER):
+ * SETUP, IΔN, IF, ZL-PE, ZL-N, RE, RLO, RISO, U, SENSOR, EXTRA, AUTO – ringsum, AUTO liegt neben SETUP.
+ * `seen` = durch Fotos oder Bedienungsanleitung bestätigt.
+ */
 export const DIAL: { id: DialPos; label: string; title: string; seen: boolean }[] = [
   { id: 'AUTO', label: 'AUTO', title: 'Prüfsequenzen', seen: true },
   { id: 'SETUP', label: 'SETUP', title: 'Geräteeinstellungen', seen: true },
@@ -26,39 +30,51 @@ export const DIAL: { id: DialPos; label: string; title: string; seen: boolean }[
   { id: 'ZL-PE', label: 'ZL-PE', title: 'Schleifenimpedanz L–PE', seen: true },
   { id: 'ZL-N', label: 'ZL-N', title: 'Netzinnenimpedanz L–N, Kurzschlussstrom IK', seen: true },
   { id: 'RE', label: 'RE', title: 'Erdungswiderstand', seen: true },
-  { id: 'RLO', label: 'RLO', title: 'Niederohm: Durchgängigkeit des Schutzleiters', seen: false },
-  { id: 'RISO', label: 'RISO', title: 'Isolationswiderstand', seen: false },
-  { id: 'EXTRA', label: 'EXTRA', title: 'Sonderfunktionen', seen: false },
-  { id: 'SENSOR', label: 'SENSOR', title: 'Zangen-/Sensormessungen', seen: false },
-  { id: 'U', label: 'U', title: 'Spannung, Frequenz, Drehfeld', seen: false },
+  { id: 'RLO', label: 'RLO', title: 'Niederohm: Durchgängigkeit des Schutzleiters', seen: true },
+  { id: 'RISO', label: 'RISO', title: 'Isolationswiderstand', seen: true },
+  { id: 'U', label: 'U', title: 'Spannung, Frequenz, Drehfeld', seen: true },
+  { id: 'SENSOR', label: 'SENSOR', title: 'Zangen-/Sensormessungen', seen: true },
+  { id: 'EXTRA', label: 'EXTRA', title: 'Sonderfunktionen', seen: true },
 ];
 
 export interface Device {
   on: boolean;
   pos: DialPos;
-  // RCD
+  // RCD (Stellungen IΔN und IF)
   rcdIn: number;
   rcdType: 'AC' | 'A' | 'F' | 'B';
-  factor: 0.5 | 1 | 2 | 5;
+  /** Nennstrom des RCD – nur zur Dokumentation im Gerät */
+  rcdNenn: number;
+  factor: 1 | 2 | 5;
+  /** Wellenform: ~ Sinus, ⏜ Halbwelle (pulsierender Gleichstrom), = Gleichstrom (nur Typ B) */
   form: '~' | '⏜' | '=';
-  ul: 25 | 50;
-  netz: 'TN' | 'TT';
-  /** UIΔN gemessen, wartet auf die IΔN-Taste */
+  ul: 25 | 50 | 65;
+  netz: 'TN/TT' | 'IT';
+  /** Berührungsspannung gemessen (START), wartet auf die IΔN-Taste */
   armed: boolean;
-  // Überstromschutz
+  // Überstromschutz (ZL-N, ZL-PE)
   fuseChar: 'B' | 'C';
   fuseIn: number;
   section: string;
-  zLimit: '2/3 Z' | 'Z';
+  zLimit: 'Ia' | '2/3 Z' | '3/4 Z';
+  zConn: 'schuko' | '2pol';
   // Spannung
   uMode: 'UL-N-PE' | 'U3~';
-  // Niederohm
+  uConn: 'schuko' | '2pol';
+  // Niederohm (RLO)
   pol: '±' | '+' | '−';
-  /** gespeicherter Widerstand der Messleitungen (ROFFSET) in Ω */
+  /** Softkey ROFFSET ON/OFF */
+  roffOn: boolean;
+  /** ermittelter Offset in Ω (null = noch nicht ermittelt, Anzeige 0,00 Ω) */
   offset: number | null;
+  /** Offset wurde mit kurzgeschlossener Leitung ermittelt (für die Auswertung) */
+  offsetOk: boolean;
+  /** Warnhinweis „OFFSET“ nach dem ersten Druck auf IΔN */
+  offsetPrompt: boolean;
   rloLimit: number;
   // Isolation
-  isoU: 50 | 100 | 250 | 500 | 1000;
+  isoU: 15 | 50 | 100 | 250 | 325 | 500 | 1000;
+  isoRamp: boolean;
   isoLimit: number;
 }
 
@@ -297,7 +313,7 @@ export interface Truth {
 
 export interface Measurement {
   n: number;
-  kind: 'U' | 'U-STECKER' | 'U3' | 'RLO' | 'RISO' | 'UIDN' | 'IDN' | 'IF' | 'ZLN';
+  kind: 'U' | 'U-STECKER' | 'U3' | 'RLO' | 'RISO' | 'UIDN' | 'UIF' | 'IDN' | 'IF' | 'ZLN';
   a?: PointId | null;
   b?: PointId | null;
   value?: number;
@@ -315,6 +331,13 @@ export interface Row {
   bad?: boolean;
 }
 
+export type MainsLed = 'off' | 'green' | 'red' | 'redblink';
+export interface Leds {
+  mains: MainsLed;
+  ulrl: boolean;
+  rcd: boolean;
+}
+
 export interface Result {
   pos: DialPos;
   rows: Row[];
@@ -322,7 +345,7 @@ export interface Result {
   bottom?: string;
   msg?: string;
   level?: 'ok' | 'warn' | 'err';
-  leds: { mains: 'off' | 'green' | 'red'; ulrl: boolean; rcd: boolean };
+  leds: Leds;
   m?: Measurement;
 }
 
@@ -332,7 +355,7 @@ export interface Session {
   dev: Device;
   truth: Truth;
   log: Measurement[];
-  events: { n: number; kind: string }[];
+  events: { n: number; kind: string; ok?: boolean }[];
   counter: number;
   last: Result | null;
   notice?: string;
@@ -391,20 +414,27 @@ export function newSession(scenario: Scenario, seed = Date.now()): Session {
       pos: 'IΔN',
       rcdIn: 30,
       rcdType: 'AC',
+      rcdNenn: 25,
       factor: 1,
       form: '~',
       ul: 50,
-      netz: 'TN',
+      netz: 'TN/TT',
       armed: false,
       fuseChar: 'B',
       fuseIn: 16,
       section: '1,5',
       zLimit: '2/3 Z',
+      zConn: 'schuko',
       uMode: 'UL-N-PE',
+      uConn: '2pol',
       pol: '±',
+      roffOn: false,
       offset: null,
+      offsetOk: false,
+      offsetPrompt: false,
       rloLimit: 1,
       isoU: 1000,
+      isoRamp: false,
       isoLimit: 1,
     },
     truth: {
@@ -460,6 +490,17 @@ export function setPlant(s: Session, patch: Partial<Plant>): string | undefined 
     return 'In -XD13 steckt noch der Motorstecker. Erst den Motor abstecken, dann die Messspitzen einstecken.';
   }
   if (patch.motorPlugged && p.adapter) patch.adapter = false;
+  // Auf dem Prüfstecker steckt immer nur ein Einsatz: Schuko, 2-Pol-Adapter (Messspitzen) oder 3-Pol-Adapter
+  if (patch.plugTester) {
+    if (p.tipA || p.tipB || p.adapter) note = 'Schuko-Steckereinsatz auf den Prüfstecker gesetzt – Messspitzen bzw. 3-Pol-Adapter abgenommen.';
+    patch = { ...patch, tipA: null, tipB: null, adapter: false };
+  } else if (patch.adapter) {
+    if (p.plugTester || p.tipA || p.tipB) note = '3-Pol-Adapter (2-Pol-Adapter + Messleitung) in -XD13 gesteckt.';
+    patch = { ...patch, plugTester: false, tipA: null, tipB: null };
+  } else if ((patch.tipA || patch.tipB) && (p.plugTester || p.adapter)) {
+    note = p.plugTester ? 'Prüfstecker aus -XD11 gezogen und den 2-Pol-Adapter mit den Messspitzen aufgesetzt.' : '3-Pol-Adapter aus -XD13 gezogen – weiter mit den zwei Messspitzen.';
+    patch = { ...patch, plugTester: false, adapter: false };
+  }
   Object.assign(p, patch);
   if (p.plugged && p.qb1 && p.fc3 && p.psuConnected && p.fc4 && p.bridge24) {
     p.fc4 = false;
@@ -475,7 +516,9 @@ export function setPlant(s: Session, patch: Partial<Plant>): string | undefined 
   if (p.plugged && (patch.qa5 || patch.qa6) && !p.qa23) {
     p.qa5 = false;
     p.qa6 = false;
-    note = 'Ohne -QA2/-QA3 (NOT-AUS quittiert, Freigabe Antriebe) bekommt der Wendeschütz keine Spannung.';
+    note = 'Erst NOT-AUS quittieren: -QA2/-QA3 müssen angezogen sein, sonst bekommt die Steckdose -XD13 auch mit betätigtem Wendeschütz keine Spannung.';
+  } else if (p.plugged && (patch.qa5 || patch.qa6)) {
+    note = `${patch.qa5 ? '-QA5' : '-QA6'} von Hand am Schütz betätigt. Vorsicht, der Schaltschrank steht unter Spannung: nur mit geeignetem Werkzeug und im Beisein der Elektrofachkraft.`;
   }
   s.notice = note;
   return note;
@@ -586,37 +629,45 @@ function isoBetween(s: Session, a: PointId, b: PointId): { value: number; warn: 
 export const de = (x: number, d = 1) => x.toFixed(d).replace('.', ',');
 
 function rcdLimitsTa(d: Device): string {
-  return d.factor >= 5 ? '>0ms <40ms' : '>0ms <300ms';
+  return d.factor >= 5 ? '>0ms <40ms' : d.factor >= 2 ? '>0ms <150ms' : '>0ms <300ms';
 }
 
 export function ikMin(d: Device): number {
   const ia = (d.fuseChar === 'B' ? 5 : 10) * d.fuseIn;
-  return d.zLimit === '2/3 Z' ? ia * 1.5 : ia;
+  return d.zLimit === '2/3 Z' ? ia * 1.5 : d.zLimit === '3/4 Z' ? (ia * 4) / 3 : ia;
 }
 
 /** Ruhebild je Stellung (vor dem Messen) */
 export function idle(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
-  const leds = { mains: 'off' as 'off' | 'green' | 'red', ulrl: false, rcd: false };
+  const leds: Leds = { mains: 'off', ulrl: false, rcd: false };
   const needsMains = d.pos === 'IΔN' || d.pos === 'IF' || d.pos === 'ZL-N' || d.pos === 'ZL-PE';
-  if (d.on && needsMains) leds.mains = p.plugTester && live.xd11(p) ? 'green' : 'red';
-  const uLine = p.plugTester && live.xd11(p) ? `U ${de(s.truth.uln[0], 0)} V   f 50,0 Hz` : 'U ---V   f ---Hz';
+  const sock = p.plugTester && live.xd11(p);
+  if (d.on && needsMains) leds.mains = sock ? 'green' : 'red';
+  const uLine = sock ? UN_LINE : 'U ---V   f ---Hz';
   switch (d.pos) {
     case 'IΔN':
       return { pos: d.pos, rows: [{ label: 'UIΔN', limit: `<${d.ul}V`, value: '---', unit: 'V' }, { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: '---', unit: 'ms' }, { label: 'RE', value: '---', unit: 'Ω' }], bottom: uLine, leds };
     case 'IF':
-      return { pos: d.pos, rows: [{ label: 'UIΔN', limit: `<${d.ul}V`, value: '---', unit: 'V' }, { label: `IΔ ${d.form}`, limit: `>${de(d.rcdIn * 0.5)}mA <${de(d.rcdIn)}mA`, value: '---', unit: 'mA' }, { label: 'RE', value: '---', unit: 'Ω' }], bottom: uLine, leds };
+      return { pos: d.pos, rows: [{ label: 'UIΔN', limit: `<${d.ul}V`, value: '---', unit: 'V' }, { label: `IΔ ${d.form}`, limit: ifLimit(d), value: '---', unit: 'mA' }, { label: 'RE', value: '---', unit: 'Ω' }], bottom: uLine, leds };
     case 'ZL-N':
     case 'ZL-PE':
-      return { pos: d.pos, rows: [{ label: d.pos, value: '---', unit: 'Ω' }, { label: 'IK', limit: `>${de(ikMin(d))}A`, value: '---', unit: 'A' }], line: d.pos === 'ZL-N' ? 'Prüfstecker  L1-N' : 'Prüfstecker  L1-PE', bottom: uLine, leds };
+      return {
+        pos: d.pos,
+        rows: [{ label: d.pos, value: '---', unit: 'Ω' }, { label: 'IK', limit: `>${de(ikMin(d))}A`, value: '---', unit: 'A' }],
+        line: `${d.zConn === 'schuko' ? 'Schuko' : '2-Pol'}  ${d.pos === 'ZL-N' ? 'L1-N' : 'L1-PE'}`,
+        bottom: uLine,
+        leds,
+      };
     case 'U':
-      if (d.uMode === 'U3~') return { pos: d.pos, rows: [{ label: 'UL3-L1', value: '---', unit: 'V' }, { label: 'UL1-L2', value: '---', unit: 'V' }, { label: 'UL2-L3', value: '---', unit: 'V' }], bottom: 'Drehfeld: ---   f ---Hz', leds };
+      if (d.uMode === 'U3~') return { pos: d.pos, rows: [{ label: 'UL3-L1', value: '---', unit: 'V' }, { label: 'UL1-L2', value: '---', unit: 'V' }, { label: 'UL2-L3', value: '---', unit: 'V' }], line: '3-Pol-Adapter', bottom: 'Drehfeld: ---   f ---Hz', leds };
+      if (d.uConn === 'schuko') return { pos: d.pos, rows: [{ label: 'UL-N', value: '---', unit: 'V' }, { label: 'UL-PE', value: '---', unit: 'V' }, { label: 'UN-PE', value: '---', unit: 'V' }], line: 'Schuko', bottom: 'f ---Hz', leds };
       return { pos: d.pos, rows: [{ label: 'U', value: '---', unit: 'V' }], line: tipsLine(p), bottom: 'f ---Hz', leds };
     case 'RLO':
-      return { pos: d.pos, rows: [{ label: `RLO ${d.pol}`, limit: `<${de(d.rloLimit, 2)}Ω`, value: '---', unit: 'Ω' }, { label: 'ROFFSET', value: d.offset === null ? 'aus' : de(d.offset, 2), unit: d.offset === null ? '' : 'Ω' }], line: tipsLine(p), leds };
+      return { pos: d.pos, rows: [{ label: rloLabel(d), limit: `<${de(d.rloLimit, 2)}Ω`, value: '---', unit: 'Ω' }], line: tipsLine(p), bottom: d.roffOn ? `ROFFSET ${de(d.offset ?? 0, 2)}Ω` : undefined, leds };
     case 'RISO':
-      return { pos: d.pos, rows: [{ label: 'RISO', limit: `>${de(d.isoLimit, 2)}MΩ`, value: '---', unit: 'MΩ' }, { label: 'UISO', limit: `UN ${d.isoU}V`, value: '---', unit: 'V' }], line: tipsLine(p), leds };
+      return { pos: d.pos, rows: [{ label: 'RISO', limit: `>${isoLimitText(d)}`, value: '---', unit: 'MΩ' }, { label: `UISO ${d.isoRamp ? '◢' : '⌐'}`, limit: `UN ${d.isoU}V`, value: '---', unit: 'V' }], line: tipsLine(p), bottom: 'U ---V', leds };
     default:
       return { pos: d.pos, rows: [], msg: infoText(d.pos), leds };
   }
@@ -655,19 +706,37 @@ function record(s: Session, m: Omit<Measurement, 'n' | 'plant' | 'dev'>): Measur
   return full;
 }
 
-function err(s: Session, msg: string, mains: 'off' | 'green' | 'red' = 'off'): Result {
+function err(s: Session, msg: string, mains: MainsLed = 'off'): Result {
   const r = idle(s);
   return { ...r, msg, level: 'err', leds: { ...r.leds, mains: mains === 'off' ? r.leds.mains : mains } };
 }
 
-/** ON/START-Taste */
+const UN_LINE = 'UN 230V   fN 50,0Hz';
+
+function rloLabel(d: Device): string {
+  return d.pol === '±' ? 'RLO' : d.pol === '+' ? 'RLO+' : 'RLO−';
+}
+
+function isoLimitText(d: Device): string {
+  return `${de(d.isoLimit, d.isoLimit >= 10 ? 1 : 2)}MΩ`;
+}
+
+function ifLimit(d: Device): string {
+  return `>${de(d.rcdIn * 0.5)}mA <${de(d.rcdIn)}mA`;
+}
+
+/** ON/START-Taste (▼ am Prüfstecker hat dieselbe Funktion – einschalten geht aber nur am Gerät) */
 export function pressStart(s: Session): Result {
   const d = s.dev;
-  const p = s.plant;
   if (!d.on) {
     d.on = true;
     s.last = null;
     return idle(s);
+  }
+  if (d.offsetPrompt) {
+    // Im Warnhinweis „OFFSET“ wirkt ▼ als ESC
+    d.offsetPrompt = false;
+    return (s.last = { ...idle(s), msg: 'Offsetmessung abgebrochen (▼ = ESC). Der bisherige ROFFSET-Wert bleibt erhalten.', level: 'warn' });
   }
   d.armed = false;
   let res: Result;
@@ -683,7 +752,7 @@ export function pressStart(s: Session): Result {
       break;
     case 'IΔN':
     case 'IF':
-      res = measureRcd(s);
+      res = measureRcdU(s);
       break;
     case 'ZL-N':
     case 'ZL-PE':
@@ -692,40 +761,109 @@ export function pressStart(s: Session): Result {
     default:
       res = idle(s);
   }
-  void p;
   s.last = res;
   return res;
 }
 
-/** IΔN-Taste: Auslöseprüfung nach der Messung der Berührungsspannung */
+/**
+ * IΔN-Taste (am Prüfstecker „~“). Laut Bedienungsanleitung startet sie bei der RCD-Prüfung nach der
+ * Berührungsspannung die Auslöseprüfung (IΔN) bzw. den ansteigenden Prüfstrom (IF) und in RLO/ZL-N
+ * die Offsetmessung.
+ */
 export function pressIdn(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
   if (!d.on) return (s.last = idle(s));
-  if (d.pos !== 'IΔN') {
-    return (s.last = { ...idle(s), msg: 'Die IΔN-Taste löst die Auslöseprüfung in Stellung IΔN aus.', level: 'warn' });
+  if (d.pos === 'RLO') return (s.last = offsetKey(s));
+  if (d.pos === 'ZL-N' || d.pos === 'ZL-PE') {
+    return (s.last = {
+      ...idle(s),
+      msg: 'Die IΔN-Taste (~) startet hier die ZOFFSET-Messung – die braucht man nur mit Verlängerungsleitung. Mit dem Prüfstecker in -XD11: Messung mit START (▼).',
+      level: 'warn',
+    });
+  }
+  if (d.pos !== 'IΔN' && d.pos !== 'IF') {
+    return (s.last = {
+      ...idle(s),
+      msg: 'Die IΔN-Taste (~) löst bei IΔN und IF den RCD aus und startet bei RLO die Offsetmessung. In dieser Stellung brauchst du sie für euer Protokoll nicht.',
+      level: 'warn',
+    });
   }
   if (!d.armed) {
-    return (s.last = { ...idle(s), msg: 'Zuerst mit ON/START die Berührungsspannung UIΔN messen.', level: 'warn' });
+    return (s.last = {
+      ...idle(s),
+      msg:
+        d.pos === 'IΔN'
+          ? 'Erst mit START (▼) die Berührungsspannung UIΔN messen – danach löst IΔN (~) den RCD aus.'
+          : 'Erst mit START (▼) die Berührungsspannung messen – danach startet IΔN (~) den ansteigenden Prüfstrom.',
+      level: 'warn',
+    });
   }
   d.armed = false;
   if (!p.plugTester || !live.xd11(p)) return (s.last = err(s, 'Keine Netzspannung am Prüfstecker.', 'red'));
+  return (s.last = d.pos === 'IΔN' ? tripTest(s) : rampTest(s));
+}
+
+function rcdUb(s: Session): { ub: number; re: number } {
+  const d = s.dev;
   const ub = Math.round(s.truth.ub10 * (d.rcdIn / 10) * 10) / 10;
-  const re = ub / (d.rcdIn / 1000);
+  return { ub, re: ub / (d.rcdIn / 1000) };
+}
+
+/** START in IΔN/IF: Berührungsspannung mit ⅓ IΔN messen, ohne den RCD auszulösen */
+function measureRcdU(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!p.plugTester) return err(s, 'Prüfstecker mit Schuko-Einsatz in die Steckdose -XD11 stecken.', 'red');
+  if (!live.xd11(p)) return err(s, 'Keine Netzspannung an der Steckdose (Stecker, -QB1, -FC1, -FB1?).', 'red');
+  if (d.rcdIn / 3 >= s.truth.iF) {
+    // ⅓ des eingestellten Nennfehlerstroms reicht schon zum Auslösen des eingebauten 10-mA-RCD
+    p.fb1 = false;
+    return {
+      ...idle(s),
+      msg: 'Der RCD hat schon bei der Messung der Berührungsspannung ausgelöst – das Netz ist abgeschaltet. Ist am Gerät der Nennfehlerstrom des eingebauten RCD eingestellt?',
+      level: 'err',
+      leds: { mains: 'redblink', ulrl: false, rcd: false },
+    };
+  }
+  const { ub, re } = rcdUb(s);
+  d.armed = true;
+  const isIdn = d.pos === 'IΔN';
+  const m = record(s, { kind: isIdn ? 'UIDN' : 'UIF', value: ub, text: `UIΔN ${de(ub)} V`, extra: { ub, rcdIn: d.rcdIn } });
+  const msg = [
+    isIdn
+      ? 'Berührungsspannung gemessen, der RCD hat nicht ausgelöst. Jetzt die Auslöseprüfung: IΔN-Taste (~ am Prüfstecker).'
+      : 'Berührungsspannung gemessen. Jetzt den Auslösestrom: IΔN-Taste (~ am Prüfstecker) startet den ansteigenden Prüfstrom.',
+  ];
+  if (d.netz === 'IT') msg.push('Achtung: Netzform IT eingestellt – eure Anlage ist ein TN-System.');
+  return {
+    pos: d.pos,
+    rows: [
+      { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
+      isIdn ? { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: '---', unit: 'ms' } : { label: `IΔ ${d.form}`, limit: ifLimit(d), value: '---', unit: 'mA' },
+      { label: 'RE', value: de(re, 0), unit: 'Ω' },
+    ],
+    bottom: UN_LINE,
+    msg: msg.join(' '),
+    level: d.netz === 'IT' ? 'warn' : 'ok',
+    leds: { mains: 'green', ulrl: ub >= d.ul, rcd: false },
+    m,
+  };
+}
+
+/** IΔN-Taste in Stellung IΔN: Auslöseprüfung mit dem (x-fachen) Nennfehlerstrom */
+function tripTest(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  const { ub, re } = rcdUb(s);
   const eff = d.rcdIn * d.factor;
   let ta: number | null;
-  if (d.form === '=') ta = null; // Typ-A-RCD erkennt glatten Gleichstrom nicht
-  else if (eff < 7) ta = null; // ½ × IΔN: darf nicht auslösen
+  if (d.form === '=') ta = null; // der eingebaute Typ-A-RCD erkennt glatten Gleichstrom nicht
   else if (eff >= 40) ta = Math.round(8 + s.truth.ta / 10);
   else if (eff > 10) ta = Math.max(8, Math.round(s.truth.ta / 2));
   else ta = s.truth.ta;
   if (s.scenario.fault === 'rcd-slow' && ta !== null && eff <= 10) ta = 245;
-  const limit = d.factor >= 5 ? 40 : 300;
-  const rows: Row[] = [
-    { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
-    { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: ta === null ? '>' + limit : String(ta), unit: 'ms', bad: ta === null ? d.factor >= 1 : ta >= limit },
-    { label: 'RE', value: de(re, 0), unit: 'Ω' },
-  ];
+  const limit = d.factor >= 5 ? 40 : d.factor >= 2 ? 150 : 300;
   const m = record(s, {
     kind: 'IDN',
     value: ta ?? Infinity,
@@ -733,24 +871,117 @@ export function pressIdn(s: Session): Result {
     extra: { ub, ta, rcdIn: d.rcdIn, type: d.rcdType, factor: d.factor, form: d.form },
   });
   if (ta !== null) p.fb1 = false;
-  const res: Result = {
+  return {
     pos: d.pos,
-    rows,
-    bottom: ta !== null ? 'RCD hat ausgelöst – Steckdose spannungslos' : d.factor < 1 ? 'keine Auslösung (bei ½×IΔN richtig)' : 'RCD hat NICHT ausgelöst!',
-    level: ta === null && d.factor >= 1 ? 'err' : 'ok',
-    leds: { mains: ta !== null ? 'off' : 'green', ulrl: ub >= d.ul, rcd: ta === null && d.factor >= 1 },
+    rows: [
+      { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
+      { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: ta === null ? '>' + limit : String(ta), unit: 'ms', bad: ta === null || ta >= limit },
+      { label: 'RE', value: de(re, 0), unit: 'Ω' },
+    ],
+    bottom: ta !== null ? 'RCD hat ausgelöst – Steckdose spannungslos' : 'RCD hat NICHT ausgelöst!',
+    level: ta === null ? 'err' : 'ok',
+    leds: { mains: ta !== null ? 'redblink' : 'green', ulrl: ub >= d.ul, rcd: ta === null || ta >= 400 },
     m,
   };
-  s.last = res;
-  return res;
+}
+
+/** IΔN-Taste in Stellung IF: Prüfstrom steigt ab 0,3 × IΔN, bis der RCD auslöst */
+function rampTest(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  const { ub, re } = rcdUb(s);
+  const noTrip = d.form === '=';
+  const iF = s.truth.iF;
+  const m = record(s, {
+    kind: 'IF',
+    value: noTrip ? Infinity : iF,
+    text: noTrip ? 'keine Auslösung' : `IF ${de(iF)} mA`,
+    extra: { ub, rcdIn: d.rcdIn, type: d.rcdType, form: d.form },
+  });
+  if (!noTrip) p.fb1 = false;
+  const bad = noTrip || iF < d.rcdIn * 0.5 || iF > d.rcdIn;
+  return {
+    pos: d.pos,
+    rows: [
+      { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
+      { label: `IΔ ${d.form}`, limit: ifLimit(d), value: noTrip ? `>${de(d.rcdIn)}` : de(iF), unit: 'mA', bad },
+      { label: 'RE', value: de(re, 0), unit: 'Ω' },
+    ],
+    bottom: noTrip ? 'RCD hat NICHT ausgelöst!' : 'RCD hat ausgelöst – Steckdose spannungslos',
+    level: bad ? 'err' : 'ok',
+    leds: { mains: noTrip ? 'green' : 'redblink', ulrl: ub >= d.ul, rcd: noTrip || iF > d.rcdIn },
+    m,
+  };
+}
+
+/** IΔN-Taste in Stellung RLO: Offsetmessung (erst Warnhinweis, beim zweiten Druck messen) */
+function offsetKey(s: Session): Result {
+  const d = s.dev;
+  const p = s.plant;
+  if (!d.roffOn) {
+    return {
+      ...idle(s),
+      msg: 'ROFFSET steht auf OFF. Für die Verlängerungsleitung: Softkey ROFFSET auf ON, Leitungsende mit Spitze 2 kurzschließen, dann IΔN (~).',
+      level: 'warn',
+    };
+  }
+  if (!d.offsetPrompt) {
+    d.offsetPrompt = true;
+    return idle(s);
+  }
+  d.offsetPrompt = false;
+  if (!p.tipA || !p.tipB) return { ...idle(s), msg: 'ROFFSET > 10 Ω – Leitung offen? Der bisherige Offset bleibt erhalten.', level: 'err' };
+  const short = p.tipA === 'KURZ' && p.tipB === 'KURZ';
+  if (!short && p.tipA !== 'KURZ' && p.tipB !== 'KURZ' && [p.tipA, p.tipB].some((t) => nodeOf(t) !== 'PE')) {
+    const v = voltage(s, p.tipA, p.tipB);
+    if (v.u > 5) return { ...err(s, `Fremdspannung ${de(v.u, 0)} V – Messung gesperrt.`, 'red'), leds: { mains: 'red', ulrl: false, rcd: false } };
+  }
+  const val = rloBetween(s, p.tipA, p.tipB) + s.truth.lead;
+  if (!isFinite(val) || val > 10) return { ...idle(s), msg: 'ROFFSET > 10 Ω – Offset nicht übernommen, der bisherige Wert bleibt erhalten.', level: 'err' };
+  d.offset = r2(val);
+  d.offsetOk = short;
+  s.counter++;
+  s.events.push({ n: s.counter, kind: 'offset', ok: short });
+  return { ...idle(s), msg: `ROFFSET = ${de(d.offset, 2)} Ω ermittelt – wird ab jetzt von jeder RLO-Messung abgezogen.`, level: 'ok' };
+}
+
+/** Softkey ROFFSET ON/OFF. Von OFF auf ON löscht den Offset (Anleitung: muss dann neu ermittelt werden). */
+export function toggleRoffset(s: Session): Result {
+  const d = s.dev;
+  d.offsetPrompt = false;
+  d.roffOn = !d.roffOn;
+  if (d.roffOn) {
+    d.offset = null;
+    d.offsetOk = false;
+    return (s.last = {
+      ...idle(s),
+      msg: 'ROFFSET ON – Roffset = 0,00 Ω. Jetzt ermitteln: Ende der Verlängerungsleitung mit Spitze 2 kurzschließen, IΔN (~) drücken und bestätigen.',
+      level: 'ok',
+    });
+  }
+  return (s.last = { ...idle(s), msg: 'ROFFSET OFF – es wird nichts mehr abgezogen.', level: 'warn' });
+}
+
+/** Softkey TYP: Polung (± automatische Umpolung, + gegen PE, − gegen PE) */
+export function cyclePol(s: Session): Result {
+  const d = s.dev;
+  d.pol = d.pol === '±' ? '+' : d.pol === '+' ? '−' : '±';
+  d.offsetPrompt = false;
+  if (d.roffOn && d.offset !== null) {
+    d.offset = null;
+    d.offsetOk = false;
+    return (s.last = { ...idle(s), msg: 'Polung gewechselt – der ROFFSET muss neu ermittelt werden.', level: 'warn' });
+  }
+  return (s.last = idle(s));
 }
 
 function measureU(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
-  const leds = { mains: 'off' as 'off' | 'green' | 'red', ulrl: false, rcd: false };
+  // Die LED MAINS/NETZ hat in Stellung U keine Funktion
+  const leds: Leds = { mains: 'off', ulrl: false, rcd: false };
   if (d.uMode === 'U3~') {
-    if (!p.adapter) return err(s, 'Für die Drehfeldmessung die 3-poligen Messspitzen in die CEE-Steckdose -XD13 stecken.');
+    if (!p.adapter) return err(s, 'Für die Drehfeldmessung den 3-Pol-Adapter (2-Pol-Adapter + Messleitung) in die CEE-Steckdose -XD13 stecken.');
     if (!live.xd13(p)) {
       const m = record(s, { kind: 'U3', value: 0, text: '0 V – kein Drehfeld', extra: { rot: null, qa5: p.qa5, qa6: p.qa6 } });
       return {
@@ -760,8 +991,9 @@ function measureU(s: Session): Result {
           { label: 'UL1-L2', value: '0,0', unit: 'V' },
           { label: 'UL2-L3', value: '0,1', unit: 'V' },
         ],
+        line: '3-Pol-Adapter  -XD13',
         bottom: 'f<15,0Hz',
-        msg: 'Keine Spannung an -XD13. Die Steckdose hängt hinter -QA2/-QA3 und dem Wendeschütz: NOT-AUS quittieren und -QA5 betätigen.',
+        msg: 'Keine Spannung an -XD13. Die Steckdose hängt hinter -QA2/-QA3 und dem Wendeschütz: NOT-AUS quittieren und -QA5 von Hand am Schütz betätigen.',
         level: 'warn',
         leds,
         m,
@@ -778,36 +1010,15 @@ function measureU(s: Session): Result {
         { label: 'UL1-L2', value: de(t.ull[0]), unit: 'V' },
         { label: 'UL2-L3', value: de(t.ull[2]), unit: 'V' },
       ],
+      line: '3-Pol-Adapter  -XD13',
       bottom: `Drehfeld: ${rot === 'rechts' ? 'RECHTS ↻' : 'LINKS ↺'}   f 50,0Hz`,
       level: rot === 'rechts' ? 'ok' : 'warn',
-      leds: { ...leds, mains: 'green' },
+      leds,
       m,
     };
   }
-  // UL-N-PE
-  if (p.tipA && p.tipB && p.tipA !== 'KURZ') {
-    const v = voltage(s, p.tipA, p.tipB);
-    const m = record(s, {
-      kind: 'U',
-      a: p.tipA,
-      b: p.tipB,
-      value: v.u,
-      text: `${de(v.u)} V ${v.dc ? 'DC' : 'AC'}`,
-      extra: { dc: v.dc, floating: !!v.floating, plugged: p.plugged },
-    });
-    const on = v.u > 1;
-    return {
-      pos: d.pos,
-      rows: [{ label: v.dc ? 'U=' : 'U~', value: de(v.u), unit: 'V' }],
-      line: tipsLine(p),
-      bottom: on && !v.dc ? 'f 50,0Hz' : 'f<15,0Hz',
-      msg: v.floating ? 'Der Wert schwankt – die 24-V-Ebene hat keinen Bezug zu PE (PELV-Trennklemme offen?).' : undefined,
-      level: v.floating ? 'warn' : undefined,
-      leds: { ...leds, mains: on ? 'green' : 'off' },
-      m,
-    };
-  }
-  if (p.plugTester) {
+  if (d.uConn === 'schuko') {
+    if (!p.plugTester) return err(s, 'Am Gerät ist „Schuko“ eingestellt: Prüfstecker in die Steckdose -XD11 stecken – oder für die Messspitzen den Softkey auf 2-Pol stellen.');
     const on = live.xd11(p);
     const t = s.truth;
     const m = record(s, { kind: 'U-STECKER', value: on ? t.uln[0] : 0, text: on ? `Steckdose: ${de(t.uln[0])} V` : 'Steckdose: 0 V', extra: {} });
@@ -818,76 +1029,99 @@ function measureU(s: Session): Result {
         { label: 'UL-PE', value: on ? de(t.uln[0] - 0.4) : '0,0', unit: 'V' },
         { label: 'UN-PE', value: on ? de(t.unpe) : '0,0', unit: 'V' },
       ],
-      line: 'Prüfstecker  Steckdose -XD11',
+      line: 'Schuko  -XD11',
       bottom: on ? 'f 50,0Hz' : 'f<15,0Hz',
-      leds: { ...leds, mains: on ? 'green' : 'red' },
+      leds,
       m,
     };
   }
-  return err(s, 'Messspitzen setzen (Spitze 1 und Spitze 2) oder Prüfstecker in die Steckdose stecken.');
+  if (!p.tipA || !p.tipB) return err(s, p.plugTester ? 'Am Gerät ist „2-Pol“ eingestellt. Für die Steckdose den Softkey auf Schuko stellen.' : 'Beide Messspitzen setzen (Spitze 1 und Spitze 2).');
+  if (p.tipA === 'KURZ' || p.tipB === 'KURZ') return { ...idle(s), rows: [{ label: 'U~', value: '0,0', unit: 'V' }], msg: 'Die Messspitzen sind kurzgeschlossen.', level: 'warn' };
+  const v = voltage(s, p.tipA, p.tipB);
+  const m = record(s, {
+    kind: 'U',
+    a: p.tipA,
+    b: p.tipB,
+    value: v.u,
+    text: `${de(v.u)} V ${v.dc ? 'DC' : 'AC'}`,
+    extra: { dc: v.dc, floating: !!v.floating, plugged: p.plugged },
+  });
+  const on = v.u > 1;
+  return {
+    pos: d.pos,
+    rows: [{ label: v.dc ? 'U=' : 'U~', value: de(v.u), unit: 'V' }],
+    line: tipsLine(p),
+    bottom: on && !v.dc ? 'f 50,0Hz' : 'f<15,0Hz',
+    msg: v.floating ? 'Der Wert schwankt – die 24-V-Ebene hat keinen Bezug zu PE (PELV-Trennklemme offen?).' : undefined,
+    level: v.floating ? 'warn' : undefined,
+    leds,
+    m,
+  };
 }
 
 function measureRlo(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
-  if (!p.tipA || !p.tipB) return err(s, 'Beide Messspitzen setzen: Spitze 1 an den PE-Kontakt des Anschlusssteckers, Spitze 2 an den Messpunkt.');
+  if (!p.tipA || !p.tipB) return err(s, 'Beide Messspitzen setzen: Spitze 1 (mit Verlängerungsleitung) an den PE-Kontakt des Anschlusssteckers, Spitze 2 an den Messpunkt.');
   if (p.tipA !== 'KURZ' && p.tipB !== 'KURZ' && [p.tipA, p.tipB].some((t) => nodeOf(t) !== 'PE')) {
     const v = voltage(s, p.tipA, p.tipB);
-    if (v.u > 5) return { ...err(s, `Fremdspannung ${de(v.u, 0)} V! Niederohmmessung nur spannungsfrei.`, 'red'), leds: { mains: 'red', ulrl: false, rcd: false } };
+    if (v.u > 5) return { ...err(s, `Fremdspannung ${de(v.u, 0)} V – Messung gesperrt. Niederohmmessung nur spannungsfrei!`, 'red'), leds: { mains: 'red', ulrl: false, rcd: false } };
   }
   const raw = rloBetween(s, p.tipA, p.tipB);
-  const lead = s.truth.lead;
-  const off = d.offset ?? 0;
-  const val = isFinite(raw) ? Math.max(0, r2(raw + lead - off)) : Infinity;
+  const off = d.roffOn ? (d.offset ?? 0) : 0;
+  const val = isFinite(raw) ? r2(raw + s.truth.lead - off) : Infinity;
   const short = p.tipA === 'KURZ' && p.tipB === 'KURZ';
+  const valid = d.roffOn && d.offset !== null && d.offsetOk;
   const m = record(s, {
     kind: 'RLO',
     a: p.tipA,
     b: p.tipB,
     value: val,
-    text: isFinite(val) ? `${de(val, 2)} Ω` : '> 99,9 Ω',
-    extra: { offset: d.offset !== null, pol: d.pol, plugged: p.plugged, short },
+    text: isFinite(val) ? `${de(val, 2)} Ω` : '> 199 Ω',
+    extra: { offset: valid, pol: d.pol, plugged: p.plugged, short },
   });
   const bad = !isFinite(val) || val > d.rloLimit;
+  const noOffset = !d.roffOn && !short;
   return {
     pos: d.pos,
-    rows: [
-      { label: `RLO ${d.pol}`, limit: `<${de(d.rloLimit, 2)}Ω`, value: isFinite(val) ? de(val, 2) : '>99,9', unit: 'Ω', bad },
-      { label: 'ROFFSET', value: d.offset === null ? 'aus' : de(d.offset, 2), unit: d.offset === null ? '' : 'Ω' },
-    ],
+    rows: [{ label: rloLabel(d), limit: `<${de(d.rloLimit, 2)}Ω`, value: isFinite(val) ? de(val, 2) : '>199', unit: 'Ω', bad }],
     line: tipsLine(p),
-    bottom: isFinite(val) ? `R+ ${de(val, 2)}Ω  R− ${de(val + 0.01, 2)}Ω  IM ≥200mA` : 'Leitung unterbrochen?',
-    msg: d.offset === null && !short ? 'Ohne ROFFSET wird der Widerstand der Messleitungen mitgemessen.' : undefined,
-    level: bad ? 'err' : d.offset === null ? 'warn' : 'ok',
+    bottom: d.roffOn ? `ROFFSET ${de(d.offset ?? 0, 2)}Ω` : 'IM ≥ 200mA',
+    msg: noOffset ? 'Hinweis: Ohne ROFFSET wird die Verlängerungsleitung mitgemessen.' : undefined,
+    level: bad ? 'err' : noOffset ? 'warn' : 'ok',
     leds: { mains: 'off', ulrl: bad, rcd: false },
     m,
   };
-}
-
-/** ROFFSET-Taste in Stellung RLO */
-export function pressOffset(s: Session): Result {
-  const d = s.dev;
-  const p = s.plant;
-  if (d.offset !== null) {
-    d.offset = null;
-    return (s.last = { ...idle(s), msg: 'ROFFSET gelöscht.' });
-  }
-  if (!(p.tipA === 'KURZ' && p.tipB === 'KURZ')) {
-    return (s.last = { ...idle(s), msg: 'Für den Abgleich beide Messspitzen kurzschließen (aneinanderhalten).', level: 'warn' });
-  }
-  d.offset = s.truth.lead;
-  s.counter++;
-  s.events.push({ n: s.counter, kind: 'offset' });
-  return (s.last = { ...idle(s), msg: `ROFFSET = ${de(d.offset, 2)} Ω gespeichert. Wird ab jetzt abgezogen.`, level: 'ok' });
 }
 
 function measureIso(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
   if (!p.tipA || !p.tipB) return err(s, 'Beide Messspitzen an die Messpunkte setzen.');
+  const form = `UISO ${d.isoRamp ? '◢' : '⌐'}`;
+  if (p.tipA === 'KURZ' && p.tipB === 'KURZ') {
+    // Prüfen der Messleitungen vor einer Messreihe (Anleitung: Anzeige < 1 kΩ)
+    s.counter++;
+    s.events.push({ n: s.counter, kind: 'isocheck', ok: true });
+    return {
+      pos: d.pos,
+      rows: [
+        { label: 'RISO', limit: `>${isoLimitText(d)}`, value: '0,00', unit: 'MΩ', bad: true },
+        { label: form, limit: `UN ${d.isoU}V`, value: '0', unit: 'V' },
+      ],
+      line: tipsLine(p),
+      bottom: 'U 0V',
+      msg: 'Kurzschluss: Anzeige unter 1 kΩ – die Messleitungen sind in Ordnung.',
+      level: 'ok',
+      leds: { mains: 'off', ulrl: true, rcd: false },
+    };
+  }
   if (p.plugged) {
     const v = p.tipA !== 'KURZ' && p.tipB !== 'KURZ' ? voltage(s, p.tipA, p.tipB) : { u: 0 };
-    return { ...err(s, v.u > 5 ? `Fremdspannung ${de(v.u, 0)} V! Messung gesperrt.` : 'Die Anlage ist nicht freigeschaltet – Isolationsmessung nur spannungsfrei!', 'red'), leds: { mains: 'red', ulrl: false, rcd: false } };
+    return {
+      ...err(s, v.u > 5 ? `Fremdspannung ${de(v.u, 0)} V vorhanden – Messung gesperrt.` : 'Die Anlage ist nicht freigeschaltet – Isolationsmessung nur spannungsfrei!', 'red'),
+      leds: { mains: 'red', ulrl: false, rcd: false },
+    };
   }
   const { value, warn } = isoBetween(s, p.tipA, p.tipB);
   const shown = value > 999 ? '>999' : value >= 10 ? String(Math.round(value)) : de(value, 2);
@@ -900,70 +1134,20 @@ function measureIso(s: Session): Result {
     b: p.tipB,
     value,
     text: `${shown} MΩ bei ${d.isoU} V`,
-    extra: { u: d.isoU, row: row?.nr ?? 0 },
+    extra: { u: d.isoU, row: row?.nr ?? 0, ramp: d.isoRamp },
   });
   const bad = value < d.isoLimit;
   return {
     pos: d.pos,
     rows: [
-      { label: 'RISO', limit: `>${de(d.isoLimit, 2)}MΩ`, value: shown, unit: 'MΩ', bad },
-      { label: 'UISO', limit: `UN ${d.isoU}V`, value: String(Math.round(d.isoU * 1.04)), unit: 'V' },
+      { label: 'RISO', limit: `>${isoLimitText(d)}`, value: shown, unit: 'MΩ', bad },
+      { label: form, limit: `UN ${d.isoU}V`, value: String(Math.round(d.isoU * 1.03)), unit: 'V' },
     ],
     line: tipsLine(p),
-    bottom: 'Messung beendet – Anlage entladen',
+    bottom: 'U 3V – entladen (< 10 V)',
     msg: warn.join(' '),
     level: warn.length ? 'warn' : bad ? 'err' : 'ok',
-    leds: { mains: 'off', ulrl: false, rcd: false },
-    m,
-  };
-}
-
-function measureRcd(s: Session): Result {
-  const d = s.dev;
-  const p = s.plant;
-  if (!p.plugTester) return err(s, 'Prüfstecker in die Steckdose -XD11 stecken.', 'red');
-  if (!live.xd11(p)) return err(s, 'Keine Netzspannung an der Steckdose (Stecker, -QB1, -FC1, -FB1?).', 'red');
-  const ub = Math.round(s.truth.ub10 * (d.rcdIn / 10) * 10) / 10;
-  const re = ub / (d.rcdIn / 1000);
-  const uLine = `U ${de(s.truth.uln[0], 0)} V   f 50,0 Hz`;
-  if (d.pos === 'IΔN') {
-    d.armed = true;
-    record(s, { kind: 'UIDN', value: ub, text: `UIΔN ${de(ub)} V`, extra: { rcdIn: d.rcdIn } });
-    return {
-      pos: d.pos,
-      rows: [
-        { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V', bad: ub >= d.ul },
-        { label: `tA ${d.form}`, limit: rcdLimitsTa(d), value: '---', unit: 'ms' },
-        { label: 'RE', value: de(re, 0), unit: 'Ω' },
-      ],
-      bottom: uLine,
-      msg: 'Berührungsspannung gemessen (ohne Auslösung). Auslöseprüfung: Taste IΔN drücken.',
-      level: 'ok',
-      leds: { mains: 'green', ulrl: ub >= d.ul, rcd: false },
-    };
-  }
-  // IF: ansteigender Prüfstrom
-  const noTrip = d.form === '=';
-  const iF = s.truth.iF;
-  const m = record(s, {
-    kind: 'IF',
-    value: noTrip ? Infinity : iF,
-    text: noTrip ? 'keine Auslösung' : `IF ${de(iF)} mA`,
-    extra: { ub, rcdIn: d.rcdIn, type: d.rcdType, form: d.form },
-  });
-  if (!noTrip) p.fb1 = false;
-  const lo = d.rcdIn * 0.5;
-  const bad = noTrip || iF < lo || iF > d.rcdIn;
-  return {
-    pos: d.pos,
-    rows: [
-      { label: 'UIΔN', limit: `<${d.ul}V`, value: de(ub), unit: 'V' },
-      { label: `IΔ ${d.form}`, limit: `>${de(lo)}mA <${de(d.rcdIn)}mA`, value: noTrip ? `>${de(d.rcdIn)}` : de(iF), unit: 'mA', bad },
-      { label: 'RE', value: de(re, 0), unit: 'Ω' },
-    ],
-    bottom: noTrip ? 'RCD hat NICHT ausgelöst!' : 'RCD hat ausgelöst – Steckdose spannungslos',
-    level: bad ? 'err' : 'ok',
-    leds: { mains: noTrip ? 'green' : 'off', ulrl: false, rcd: noTrip },
+    leds: { mains: 'off', ulrl: bad, rcd: false },
     m,
   };
 }
@@ -971,7 +1155,8 @@ function measureRcd(s: Session): Result {
 function measureZ(s: Session): Result {
   const d = s.dev;
   const p = s.plant;
-  if (!p.plugTester) return err(s, 'Prüfstecker in die Steckdose -XD11 stecken.', 'red');
+  if (d.zConn === '2pol') return err(s, 'Am Gerät ist „2-Pol“ eingestellt. Für die Messung an der Steckdose -XD11 den Softkey auf Schuko stellen.');
+  if (!p.plugTester) return err(s, 'Prüfstecker mit Schuko-Einsatz in die Steckdose -XD11 stecken.', 'red');
   if (!live.xd11(p)) return err(s, 'Keine Netzspannung an der Steckdose.', 'red');
   if (d.pos === 'ZL-PE') {
     p.fb1 = false;
@@ -979,7 +1164,7 @@ function measureZ(s: Session): Result {
       ...idle(s),
       msg: 'Der RCD -FB1 (10 mA) hat ausgelöst: Der Messstrom fließt L→PE über den RCD. Deshalb misst euer Protokoll die Netzinnenimpedanz ZL-N.',
       level: 'warn',
-      leds: { mains: 'off', ulrl: false, rcd: false },
+      leds: { mains: 'redblink', ulrl: false, rcd: false },
     };
   }
   const zi = s.truth.zi;
@@ -993,8 +1178,8 @@ function measureZ(s: Session): Result {
       { label: 'ZL-N', value: de(zi, 2), unit: 'Ω' },
       { label: 'IK', limit: `>${de(min)}A`, value: String(ik), unit: 'A', bad: ik < min },
     ],
-    line: 'Prüfstecker  L1-N',
-    bottom: `U ${de(u, 0)} V   f 50,0 Hz`,
+    line: 'Schuko  L1-N',
+    bottom: UN_LINE,
     level: ik < min ? 'err' : 'ok',
     leds: { mains: 'green', ulrl: false, rcd: false },
     m,
@@ -1054,7 +1239,7 @@ export function storeToProtocol(m: Measurement, pr: Protocol): { ok: boolean; te
       const other = m.a === 'AST' ? m.b : m.b === 'AST' ? m.a : null;
       const row = RLO_ROWS.find((r) => r.point === other);
       if (!row) return { ok: false, text: 'Diese Niederohmmessung gehört zu keiner Protokollzeile (Messpunkt 1 muss der Anschlussstecker sein).' };
-      pr.rlo[row.nr]!.measured = isFinite(m.value ?? NaN) ? de(m.value!, 2) : '> 99,9';
+      pr.rlo[row.nr]!.measured = isFinite(m.value ?? NaN) ? de(m.value!, 2) : '> 199';
       return { ok: true, text: `Niederohm Nr. ${row.nr} (${row.text}) eingetragen.` };
     }
     case 'RISO': {
@@ -1074,6 +1259,10 @@ export function storeToProtocol(m: Measurement, pr: Protocol): { ok: boolean; te
       if (!m.extra.rot) return { ok: false, text: 'Ohne Spannung gibt es kein Drehfeld zum Eintragen.' };
       pr.dreh.result = m.extra.rot === 'rechts' ? 'Rechtsdrehfeld' : 'Linksdrehfeld';
       return { ok: true, text: 'Drehfeld eingetragen.' };
+    case 'UIDN':
+    case 'UIF':
+      pr.rcd.ub = de(Number(m.extra.ub));
+      return { ok: true, text: 'Berührungsspannung eingetragen.' };
     case 'IDN':
       pr.rcd.ub = de(Number(m.extra.ub));
       pr.rcd.ta = m.extra.ta === null ? 'keine Auslösung' : String(m.extra.ta);
@@ -1165,12 +1354,14 @@ export function evaluate(s: Session, pr: Protocol): CheckItem[] {
   add('Sicherheit', 'gesichert', L.some((m) => (m.kind === 'RLO' || m.kind === 'RISO') && m.plant.secured), 'Gegen Wiedereinschalten gesichert', 'Den gezogenen Stecker unter Kontrolle halten (Sicherheitsregel 2).');
 
   // Niederohm
-  const offsetBefore = s.events.find((e) => e.kind === 'offset');
+  const offsetBefore = s.events.find((e) => e.kind === 'offset' && e.ok);
   const firstRlo = L.find((m) => m.kind === 'RLO' && !m.extra.short);
-  add('Niederohm', 'offset', !!offsetBefore && (!firstRlo || offsetBefore.n < firstRlo.n), 'ROFFSET (Messleitungen) vor der ersten Messung abgeglichen', 'Stellung RLO, beide Messspitzen kurzschließen, ROFFSET drücken.');
+  add('Niederohm', 'offset', !!offsetBefore && (!firstRlo || offsetBefore.n < firstRlo.n), 'ROFFSET (Verlängerungsleitung) vor der ersten Messung ermittelt', 'Stellung RLO: Softkey ROFFSET auf ON, Ende der Verlängerungsleitung mit Spitze 2 kurzschließen, IΔN (~) drücken und mit IΔN (~) bestätigen.');
   for (const row of RLO_ROWS) {
     const m = L.find((x) => x.kind === 'RLO' && !x.plant.plugged && x.extra.offset && ((x.a === 'AST' && x.b === row.point) || (x.b === 'AST' && x.a === row.point)));
-    add('Niederohm', 'rlo-' + row.nr, !!m && filled(pr.rlo[row.nr]!.measured), `Nr. ${row.nr} (${row.text}) gemessen und eingetragen`, 'Spitze 1 an AST, Spitze 2 an den Messpunkt, START, MEM.');
+    const any = L.some((x) => x.kind === 'RLO' && ((x.a === 'AST' && x.b === row.point) || (x.b === 'AST' && x.a === row.point)));
+    const hint = any && !m ? 'Gemessen, aber ohne gültigen ROFFSET (ON und mit kurzgeschlossener Leitung ermittelt). Offset ermitteln und neu messen.' : 'Spitze 1 an AST, Spitze 2 an den Messpunkt, START (▼), MEM.';
+    add('Niederohm', 'rlo-' + row.nr, !!m && filled(pr.rlo[row.nr]!.measured), `Nr. ${row.nr} (${row.text}) gemessen und eingetragen`, hint);
     const truthV = s.truth.pe[row.point] ?? Infinity;
     const exp: YN = isFinite(truthV) && truthV <= row.limit ? 'ja' : 'nein';
     add('Niederohm', 'rlo-v-' + row.nr, pr.rlo[row.nr]!.ok === exp, `Nr. ${row.nr} (${row.text}) richtig bewertet`, 'Messwert mit dem Grenzwert der Zeile vergleichen.');
@@ -1206,7 +1397,7 @@ export function evaluate(s: Session, pr: Protocol): CheckItem[] {
   // Betriebsspannung
   for (const row of U_ROWS) {
     const m = L.find((x) => x.kind === 'U' && samePair(row, x.a ?? null, x.b ?? null) && x.plant.plugged && Math.abs((x.value ?? 0) - row.nominal) <= Math.max(3, row.nominal * 0.1) && !x.extra.floating);
-    let hint = 'Stellung U, Messspitzen an die beiden Klemmen, START, MEM.';
+    let hint = 'Stellung U, Softkey 2-Pol, Messspitzen an die beiden Klemmen, START (▼), MEM.';
     if (row.dc) hint = 'Für 24 V: -FC3 und -FC4 ein, Netzteil angeschlossen, Brücke entfernt, PELV-Trennklemme geschlossen.';
     add('Betriebsspannung', 'u-' + row.nr, !!m && filled(pr.u[row.nr]!.measured), `Nr. ${row.nr} (${row.text}) gemessen und eingetragen`, hint);
     add('Betriebsspannung', 'u-v-' + row.nr, pr.u[row.nr]!.ok === 'ja', `Nr. ${row.nr} (${row.text}) richtig bewertet`);
@@ -1214,30 +1405,30 @@ export function evaluate(s: Session, pr: Protocol): CheckItem[] {
 
   // Drehfeld
   const df = L.find((x) => x.kind === 'U3' && x.extra.rot && x.extra.qa5);
-  add('Drehfeld', 'dreh', !!df && filled(pr.dreh.result), 'Drehfeld an -XD13 mit betätigtem -QA5 gemessen und eingetragen', 'Motor abstecken, 3-polige Messspitzen in -XD13, NOT-AUS quittieren, -QA5 betätigen, Stellung U → U3~, START.');
+  add('Drehfeld', 'dreh', !!df && filled(pr.dreh.result), 'Drehfeld an -XD13 mit betätigtem -QA5 gemessen und eingetragen', 'Motor abstecken, 3-Pol-Adapter in -XD13, NOT-AUS quittieren, -QA5 von Hand am Schütz betätigen, Stellung U → U3~, START (▼).');
   add('Drehfeld', 'dreh-v', pr.dreh.ok === (f === 'drehfeld' ? 'nein' : 'ja'), 'Drehfeld richtig bewertet (Vorgabe: Rechtsdrehfeld bei -QA5)');
   add('Drehfeld', 'u-all', pr.uAll === (f === 'drehfeld' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen …“ (Spannung/Drehfeld) richtig angekreuzt');
 
   // RCD
   add('RCD', 'taste', s.events.some((e) => e.kind === 'taste') && pr.rcd.taste === 'ja', 'Prüftaste des RCD betätigt und eingetragen');
-  const idn = L.find((x) => x.kind === 'IDN' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.factor === 1 && x.extra.form !== '=');
-  add('RCD', 'idn', !!idn && filled(pr.rcd.ub) && filled(pr.rcd.ta), 'IΔN-Prüfung mit 10 mA, Typ A, 1×IΔN durchgeführt und eingetragen', 'Am Gerät die Daten des eingebauten RCD einstellen: 10 mA, Typ A, 1×IΔN, Sinus ~. START (UIΔN), dann Taste IΔN (tA).');
+  const idn = L.find((x) => x.kind === 'IDN' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.factor === 1 && x.extra.form === '~');
+  add('RCD', 'idn', !!idn && filled(pr.rcd.ub) && filled(pr.rcd.ta), 'IΔN-Prüfung mit 10 mA, Typ A, 1×IΔN, Sinus durchgeführt und eingetragen', 'Stellung IΔN: 10 mA, Typ A, 1×IΔN, Sinus (~) einstellen. START (▼) misst UIΔN, danach IΔN (~ am Prüfstecker) für die Auslösezeit, MEM.');
   add('RCD', 'ub-v', pr.rcd.ubOk === 'ja', 'Berührungsspannung richtig bewertet (< 50 V)');
   add('RCD', 'ta-v', pr.rcd.taOk === (f === 'rcd-slow' ? 'nein' : 'ja'), 'Auslösezeit richtig bewertet (Vorgabe ≤ 200 ms)', 'Vergleiche mit dem Vorgabewert im Protokoll – nicht nur mit der Grenze am Gerät.');
-  const ifm = L.find((x) => x.kind === 'IF' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.form !== '=');
-  add('RCD', 'if', !!ifm && filled(pr.rcd.iF), 'Auslösestrom mit 10 mA, Typ A gemessen und eingetragen', 'Stellung IF, gleiche RCD-Einstellungen, START.');
+  const ifm = L.find((x) => x.kind === 'IF' && x.extra.rcdIn === 10 && x.extra.type === 'A' && x.extra.form === '~');
+  add('RCD', 'if', !!ifm && filled(pr.rcd.iF), 'Auslösestrom mit 10 mA, Typ A, Sinus gemessen und eingetragen', 'Stellung IF, gleiche RCD-Einstellungen. START (▼), danach IΔN (~) für den ansteigenden Prüfstrom, MEM.');
   add('RCD', 'if-v', pr.rcd.ifOk === 'ja', 'Auslösestrom richtig bewertet (5–10 mA)');
   add('RCD', 'rcd-all', pr.rcd.all === (f === 'rcd-slow' ? 'nein' : 'ja'), '„Alle Messwerte entsprechen …“ (RCD) richtig angekreuzt');
 
   // Überstromschutz
   const z = L.find((x) => x.kind === 'ZLN' && x.extra.fuse === 'B10');
-  add('Überstromschutz', 'zln', !!z && filled(pr.oc.ik) && filled(pr.oc.zi), 'ZL-N an der Steckdose mit Einstellung B10 gemessen, IK und ZI eingetragen', 'Stellung ZL-N, Sicherung -FC1 = B 10 A einstellen, Prüfstecker in -XD11, START.');
+  add('Überstromschutz', 'zln', !!z && filled(pr.oc.ik) && filled(pr.oc.zi), 'ZL-N an der Steckdose mit Einstellung B10 gemessen, IK und ZI eingetragen', 'Stellung ZL-N, Softkey Anschluss Schuko, Sicherung -FC1 = B 10 A einstellen, Prüfstecker in -XD11, START (▼), MEM.');
   add('Überstromschutz', 'zln-v', pr.oc.ok === 'ja', 'Abschaltbedingung richtig bewertet (IK ≥ 130 % · 5 · 10 A = 65 A)');
 
   // Funktion und Abschluss
   add('Funktionskontrolle', 'fk', s.events.some((e) => e.kind === 'funktion') && pr.fk.every((x) => x === 'ja'), 'Funktionskontrolle nach dem Rückbau durchgeführt und eingetragen', 'Alles zurückbauen (Netzteil, Trennklemme, Brücke, Motorstecker), einschalten, NOT-AUS quittieren, Funktionskontrolle.');
   const back = operatingState(s.plant).length === 0 && !s.plant.adapter;
-  add('Abschluss', 'rueckbau', back, 'Anlage zurückgebaut und betriebsbereit (Netzteil, Trennklemme, Brücke, Motor, LS-Schalter)', operatingState(s.plant).join(', ') || 'Messspitzen aus -XD13 entfernen.');
+  add('Abschluss', 'rueckbau', back, 'Anlage zurückgebaut und betriebsbereit (Netzteil, Trennklemme, Brücke, Motor, LS-Schalter)', operatingState(s.plant).join(', ') || '3-Pol-Adapter aus -XD13 entfernen.');
   add('Abschluss', 'geraet', filled(pr.pruefgeraet), 'Prüfgerät im Protokoll eingetragen');
   add('Abschluss', 'ergebnis', pr.maengelfrei === (remainingFault(s) ? 'nein' : 'ja'), '„Anlage entspricht den Regeln und ist mängelfrei“ richtig angekreuzt');
   return out;
@@ -1255,18 +1446,18 @@ export function score(items: CheckItem[]) {
 export const GUIDE: { title: string; text: string; ids: (string | RegExp)[]; any?: boolean }[] = [
   { title: 'Besichtigen', text: 'Protokoll → Besichtigung der Elektrik ausfüllen. Schau dir im Schaltschrank auch die Einstellung des Motorschutzschalters -FC7 an.', ids: ['sicht', 'sicht-ok', 'fc7'] },
   { title: 'Freischalten und sichern', text: 'Schaltschrank: Anschlussstecker ziehen und gegen Wiedereinstecken sichern.', ids: ['gesichert'] },
-  { title: 'Spannungsfreiheit feststellen', text: 'Prüfgerät einschalten (ON/START), Drehschalter auf U (UL-N-PE). Messspitzen an -XD2:1 und -XD2:7, START: 0 V?', ids: ['spannungsfrei'] },
-  { title: 'Messleitungen abgleichen', text: 'Drehschalter auf RLO. Messzubehör: „Spitzen kurzschließen“, dann am Gerät ROFFSET drücken.', ids: ['offset'] },
-  { title: 'Niederohmmessung', text: 'Spitze 1 an AST, Spitze 2 nacheinander an die 14 Messpunkte. Jeweils START und MEM (ins Protokoll), dann mit dem Grenzwert vergleichen.', ids: [/^rlo-/] },
+  { title: 'Spannungsfreiheit feststellen', text: 'Prüfgerät mit ON/START einschalten, Drehschalter auf U, Softkey 2-Pol. Messspitzen an -XD2:1 und -XD2:7, START (▼): 0 V?', ids: ['spannungsfrei'] },
+  { title: 'ROFFSET für die Verlängerungsleitung', text: 'Drehschalter auf RLO, Softkey ROFFSET auf ON. Ende der Verlängerungsleitung mit Spitze 2 kurzschließen (Messzubehör: „Spitzen kurzschließen“). IΔN (~) drücken, Warnhinweis mit IΔN (~) bestätigen.', ids: ['offset'] },
+  { title: 'Niederohmmessung', text: 'Spitze 1 (Verlängerungsleitung) an AST, Spitze 2 nacheinander an die 14 Messpunkte. Jeweils START (▼) und MEM (ins Protokoll), dann mit dem Grenzwert vergleichen.', ids: [/^rlo-/] },
   { title: 'Isolationsmessung vorbereiten', text: 'Netzteil -TB1 abklemmen, PELV-Trennklemme öffnen, 24-V-Ebene brücken, Motor aus -XD13 abstecken. -QB1, LS-Schalter und RCD ein, -QA2/-QA3 und -QA5 von Hand schließen.', ids: [/^iso-([1-9]|10)$/], any: true },
-  { title: 'Isolation 500 V', text: 'Drehschalter auf RISO, UN = 500 V. Zeilen 1–10 messen (L1/L2/L3/N gegen PE und untereinander), MEM, bewerten.', ids: [/^iso-(v-)?([1-9]|10)$/] },
+  { title: 'Isolation 500 V', text: 'Drehschalter auf RISO, Prüfspannung 500 V. Erst die Spitzen kurzschließen und START: < 1 kΩ? Dann die Zeilen 1–10 messen (L1/L2/L3/N gegen PE und untereinander), MEM, bewerten.', ids: [/^iso-(v-)?([1-9]|10)$/] },
   { title: 'Isolation PELV 250 V', text: 'UN = 250 V. -X1:1 und -X1:6 jeweils gegen -XPE:1 messen. Danach „Alle Messwerte entsprechen …“ ankreuzen.', ids: [/^iso-(v-)?1[12]$/, 'iso-all'] },
   { title: 'Zurückbauen und einschalten', text: 'Brücke entfernen, Trennklemme schließen, Netzteil anschließen. Schütze loslassen. Anschlussstecker einstecken (Motor bleibt für die Drehfeldmessung noch abgesteckt).', ids: [/^u-\d$/], any: true },
-  { title: 'Betriebsspannung', text: 'Drehschalter auf U (UL-N-PE). Die 9 Spannungen an -XD2 und -X1 messen, MEM, bewerten.', ids: [/^u-(v-)?\d$/] },
-  { title: 'Drehfeld', text: '3-polige Messspitzen in -XD13. NOT-AUS quittieren (-QA2/-QA3), -QA5 betätigen. U → U3~, START, MEM, bewerten.', ids: ['dreh', 'dreh-v', 'u-all'] },
-  { title: 'RCD', text: 'Prüftaste drücken (RCD wieder ein). Prüfstecker in -XD11. IΔN: 10 mA, Typ A, 1×IΔN, ~ einstellen. START, dann IΔN-Taste, MEM. RCD wieder ein, IF: START, MEM. Bewerten.', ids: ['taste', 'idn', 'ub-v', 'ta-v', 'if', 'if-v', 'rcd-all'] },
-  { title: 'Überstromschutz', text: 'Drehschalter auf ZL-N, Sicherung B 10 A einstellen, START, MEM. IK ≥ 65 A?', ids: ['zln', 'zln-v'] },
-  { title: 'Funktion und Abschluss', text: 'Messspitzen aus -XD13, Motor einstecken, Funktionskontrolle. Prüfgerät eintragen, Ergebnis ankreuzen, „Prüfung abschließen“.', ids: ['fk', 'rueckbau', 'geraet', 'ergebnis'] },
+  { title: 'Betriebsspannung', text: 'Drehschalter auf U, Softkey 2-Pol. Die 9 Spannungen an -XD2 und -X1 messen, MEM, bewerten.', ids: [/^u-(v-)?\d$/] },
+  { title: 'Drehfeld', text: '3-Pol-Adapter (2-Pol-Adapter + Messleitung) in -XD13. NOT-AUS quittieren (-QA2/-QA3), -QA5 von Hand am Schütz betätigen. U → U3~, START (▼), MEM, bewerten.', ids: ['dreh', 'dreh-v', 'u-all'] },
+  { title: 'RCD', text: 'Prüftaste drücken (RCD wieder ein). Schuko-Einsatz in -XD11. Stellung IΔN: 10 mA, Typ A, 1×IΔN, Sinus. START (▼) = Berührungsspannung, dann IΔN (~) = Auslösezeit, MEM. RCD wieder ein. Stellung IF: START (▼), dann IΔN (~) = Auslösestrom, MEM. Bewerten.', ids: ['taste', 'idn', 'ub-v', 'ta-v', 'if', 'if-v', 'rcd-all'] },
+  { title: 'Überstromschutz', text: 'Drehschalter auf ZL-N, Softkey Schuko, Sicherung B 10 A einstellen, START (▼), MEM. IK ≥ 65 A?', ids: ['zln', 'zln-v'] },
+  { title: 'Funktion und Abschluss', text: '3-Pol-Adapter aus -XD13, Motor einstecken, Funktionskontrolle. Prüfgerät eintragen, Ergebnis ankreuzen, „Prüfung abschließen“.', ids: ['fk', 'rueckbau', 'geraet', 'ergebnis'] },
 ];
 
 export function guideDone(step: (typeof GUIDE)[number], items: CheckItem[]): boolean {

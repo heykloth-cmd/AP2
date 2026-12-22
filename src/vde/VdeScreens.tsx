@@ -7,7 +7,7 @@ import { celebrate } from '../ui/Celebrate';
 import { Markdown } from '../ui/Markdown';
 import { AccessoryView, CabinetView } from './Cabinet';
 import { DeviceView } from './Device';
-import { emptyProtocol, evaluate, GUIDE, guideDone, newSession, SCENARIOS, score, storeToProtocol, type CheckItem, type Measurement, type Protocol, type Session } from './model';
+import { emptyProtocol, evaluate, GUIDE, guideDone, newSession, pressIdn, pressStart, SCENARIOS, score, storeToProtocol, type CheckItem, type Measurement, type Protocol, type Session } from './model';
 import { ProtocolView } from './ProtocolView';
 
 // =====================================================================
@@ -24,7 +24,8 @@ export function VdeHub() {
         <div className="callout-title">Gut zu wissen</div>
         <Markdown
           text={`- Messpunkte, Grenzwerte und Reihenfolge stammen aus eurem **Inbetriebnahme-/Messprotokoll**. Die Messwerte sind Übungswerte.
-- Die Bedienung des Prüfgeräts ist nach deinen Fotos nachgebaut. Vom Drehschalter waren **AUTO, SETUP, IΔN, IF, ZL-PE, ZL-N, RE** zu sehen. **RLO, RISO, EXTRA, SENSOR und U** und ihre Reihenfolge sind angenommen.
+- Die Bedienung des Prüfgeräts ist nach deinen Fotos und der Bedienungsanleitung der Serie PROFITEST MASTER (Ausgabe 2023) nachgebaut. Drehschalter ringsum: **SETUP, IΔN, IF, ZL-PE, ZL-N, RE, RLO, RISO, U, SENSOR, EXTRA, AUTO**.
+- Am Prüfstecker: **▼** = START, **~** = IΔN-Taste. Bei IΔN und IF misst ▼ zuerst die Berührungsspannung, dann löst ~ den RCD aus.
 - Menüs und Texte im Display sind vereinfacht. Im Zweifel gilt euer Gerät bzw. die Bedienungsanleitung.`}
         />
       </div>
@@ -148,7 +149,23 @@ export function VdeTest({ id }: { id: string }) {
       </button>
     </div>
   ) : null;
-  const accessory = <AccessoryView s={s} onChange={refresh} onMsg={setMsg} />;
+  const probeStart = () => {
+    if (!s.dev.on) {
+      setMsg('Einschalten geht nur mit ON/START am Gerät, nicht am Prüfstecker.');
+      return;
+    }
+    pressStart(s);
+    refresh();
+  };
+  const probeIdn = () => {
+    if (!s.dev.on) {
+      setMsg('Das Prüfgerät ist aus – erst mit ON/START am Gerät einschalten.');
+      return;
+    }
+    pressIdn(s);
+    refresh();
+  };
+  const accessory = <AccessoryView s={s} onChange={refresh} onMsg={setMsg} onStart={probeStart} onIdn={probeIdn} />;
   const cabinet = <CabinetView s={s} onChange={refresh} onMsg={setMsg} />;
   const protocol = <ProtocolView pr={pr} setPr={setPr} onFinish={finish} result={result} scenario={scn} />;
   const ablauf = <Ablauf guided={scn.guided} items={live} log={s.log} />;

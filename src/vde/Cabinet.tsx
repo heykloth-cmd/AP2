@@ -83,8 +83,8 @@ export function CabinetView({ s, onChange, onMsg }: { s: Session; onChange: () =
         <div className="cb-line">
           <Box title="-QA2/-QA3" sub={p.qa23 ? (dead ? 'von Hand geschl.' : 'angezogen') : dead ? 'offen' : 'NOT-AUS quittieren'} on={p.qa23} live={xd2 && p.qa23} onClick={() => set({ qa23: !p.qa23 })} />
           <Arrow live={xd2 && p.qa23} />
-          <Box title="-QA5" sub={p.qa5 ? (dead ? 'von Hand geschl.' : 'betätigt (links)') : 'aus'} on={p.qa5} live={xd13 && p.qa5} onClick={() => set({ qa5: !p.qa5 })} />
-          <Box title="-QA6" sub={p.qa6 ? (dead ? 'von Hand geschl.' : 'betätigt (rechts)') : 'aus'} on={p.qa6} live={xd13 && p.qa6} onClick={() => set({ qa6: !p.qa6 })} />
+          <Box title="-QA5" sub={p.qa5 ? 'von Hand betätigt' : 'Linksfahrt · aus'} on={p.qa5} live={xd13 && p.qa5} onClick={() => set({ qa5: !p.qa5 })} />
+          <Box title="-QA6" sub={p.qa6 ? 'von Hand betätigt' : 'Rechtsfahrt · aus'} on={p.qa6} live={xd13 && p.qa6} onClick={() => set({ qa6: !p.qa6 })} />
           <Arrow live={xd13} />
           <Box title="-FC7" sub={`Motorschutz ${de(p.fc7, 2)} A`} live={xd13} />
           <Arrow live={xd13} />
@@ -143,7 +143,7 @@ function TipSelect({ label, value, onPick, plugged }: { label: string; value: Po
   );
 }
 
-export function AccessoryView({ s, onChange, onMsg }: { s: Session; onChange: () => void; onMsg: (m?: string) => void }) {
+export function AccessoryView({ s, onChange, onMsg, onStart, onIdn }: { s: Session; onChange: () => void; onMsg: (m?: string) => void; onStart: () => void; onIdn: () => void }) {
   const p = s.plant;
   const set = (patch: Partial<Plant>) => {
     onMsg(setPlant(s, patch));
@@ -170,27 +170,38 @@ export function AccessoryView({ s, onChange, onMsg }: { s: Session; onChange: ()
           Spitzen kurzschließen
         </button>
         <button className="btn small" onClick={() => set({ tipA: 'AST', tipB: p.tipB === 'KURZ' ? null : p.tipB })} disabled={p.plugged}>
-          Spitze 1 → AST
+          Spitze 1 (Verlängerung) → AST
         </button>
         <button className="btn small ghost" onClick={() => set({ tipA: null, tipB: null })}>
           Spitzen ablegen
         </button>
       </div>
+      <p className="muted small">Spitze 1 hängt für die Niederohmmessung an einer Verlängerungsleitung bis zum Anschlussstecker. Ihren Widerstand ziehst du mit ROFFSET ab.</p>
       <div className="ptoggles">
         <button className={`ptoggle ${p.plugTester ? 'on' : ''}`} onClick={() => set({ plugTester: !p.plugTester })} aria-pressed={p.plugTester}>
           <span className="pt-led" />
           <span>
-            <span className="pt-label">Prüfstecker in Steckdose -XD11</span>
-            <span className="pt-sub">Schuko – für IΔN, IF, ZL-N</span>
+            <span className="pt-label">Schuko-Einsatz in Steckdose -XD11</span>
+            <span className="pt-sub">Prüfstecker mit Schuko-Einsatz – für IΔN, IF, ZL-N</span>
           </span>
         </button>
         <button className={`ptoggle ${p.adapter ? 'on' : ''}`} onClick={() => set({ adapter: !p.adapter })} aria-pressed={p.adapter}>
           <span className="pt-led" />
           <span>
-            <span className="pt-label">3-polige Messspitzen in CEE-Steckdose -XD13</span>
-            <span className="pt-sub">L1/L2/L3 – für das Drehfeld (Motor vorher abstecken)</span>
+            <span className="pt-label">3-Pol-Adapter in CEE-Steckdose -XD13</span>
+            <span className="pt-sub">2-Pol-Adapter + Messleitung, L1-L2-L3 – für das Drehfeld (Motor vorher abstecken)</span>
           </span>
         </button>
+      </div>
+      <div className="probe-head" aria-label="Tasten am Prüfstecker">
+        <span className="probe-title">Tasten am Prüfstecker</span>
+        <button className="probe-key" onClick={onStart} title="Dreieck ▼ = START (wie ON/START, schaltet aber nicht ein)" aria-label="Prüfstecker-Taste START">
+          ▼
+        </button>
+        <button className="probe-key" onClick={onIdn} title="~ = IΔN-Taste: Auslösen bei IΔN und IF, Offsetmessung bei RLO" aria-label="Prüfstecker-Taste IΔN">
+          ~
+        </button>
+        <span className="muted small">▼ = START · ~ = IΔN (RCD auslösen, ROFFSET)</span>
       </div>
       <p className="muted small">
         Angelegt: {pointShort(p.tipA)} ↔ {pointShort(p.tipB)}
